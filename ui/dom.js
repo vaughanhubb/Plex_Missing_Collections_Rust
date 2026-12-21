@@ -16,7 +16,7 @@ export function el(tag, className, text) {
 }
 
 export function posterUrl(type, id) {
-  return `mock-posters/${(id % 8) + 1}.svg`;
+  return `http://poster.localhost/${type}/${id}`;
 }
 
 /** A poster frame that shows the title until the image loads. */

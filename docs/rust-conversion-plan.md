@@ -1,6 +1,6 @@
 # Rust conversion plan
 
-Status: draft, 2026-12-21. No Rust code exists yet.
+Status, 2026-12-21: stages 0 to 4 are complete. Stage 5 is next.
 
 ## Goal
 
@@ -21,6 +21,7 @@ and films. The new interface uses hover overlays, modals and smooth transitions 
 | Certificates | The trust store of the operating system | AVG on the development PC replaces HTTPS certificates. A fixed certificate list rejects them. |
 | Credentials | `keyring-core` with `windows-native-keyring-store` | The `keyring` documentation recommends this for an application that needs control of the store. |
 | Dates | `jiff` | The comparison needs the local date, which the standard library does not supply. |
+| Error detail | No log file | An error has a stable code and a fixed message, with the HTTP status if there is one. |
 | Tests | `wiremock` for HTTP, `node --test` for page logic | Tests must not call Plex or TMDb. |
 
 Checked on 2026-12-21: Rust 1.100.1, `tauri` 2.13.1, `reqwest` 0.13.5, `tokio` 1.55.0, `keyring-core` 1.1.0,
@@ -37,12 +38,15 @@ Checked on 2026-12-21: Rust 1.100.1, `tauri` 2.13.1, `reqwest` 0.13.5, `tokio` 1
 ```
 ui/ (web view)                       src-tauri/src/ (Rust)
   main.js   start, areas, scan  -->  commands.rs   validate and dispatch
+                                     session.rs    cancel signal, scan run, posters
+                                     error.rs      error codes and messages
+                                     poster.rs     poster protocol
   grid.js   cards, filters           scanner.rs    scan, limits, cancellation
   modal.js  details, settings        plex.rs       Plex client
   motion.js transitions              tmdb.rs       TMDb client, retries
   *.css     theme, motion       <--  models.rs     results, status, description
                                      config.rs     settings and credentials
-                                     lib.rs        Tauri setup, poster protocol
+                                     lib.rs        Tauri setup
 ```
 
 ### Commands
@@ -57,7 +61,7 @@ ui/ (web view)                       src-tauri/src/ (Rust)
 
 ### Scan events
 
-Each event carries the scan ID, so that the page can ignore an earlier scan.
+Each scan has its own `Channel`, so that the page can ignore an earlier scan. A new scan cancels the scan before it.
 
 | Event | Contents |
 | :- | :- |
@@ -66,7 +70,7 @@ Each event carries the scan ID, so that the page can ignore an earlier scan.
 | `movie` | Title, and the error if TMDb has no match |
 | `collectionsFound` | Number of collections |
 | `collection` | One collection result |
-| `finished` | `completed`, `cancelled` or `failed`, with an error code after a failure |
+| `finished` | `completed`, `cancelled` or `failed`, with an error code and message after a failure |
 
 ### Posters
 

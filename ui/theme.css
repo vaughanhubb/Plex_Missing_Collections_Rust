@@ -178,6 +178,9 @@ input { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; ba
 .settings label { display: flex; flex-direction: column; gap: 5px; font-weight: 600; }
 .settings .hint { font-weight: 400; font-size: 0.82rem; }
 .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+[role="alert"] { color: var(--missing); overflow-wrap: anywhere; }
+[role="alert"]:empty { display: none; }
+[role="alert"].warning { color: var(--partial); }
 
 .log { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .log:has(tbody:empty) { display: none; }

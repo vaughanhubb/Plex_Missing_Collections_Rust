@@ -16,7 +16,7 @@ use crate::plex::PlexClient;
 use crate::tmdb::TmdbClient;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 const SHOW_CHECKS: usize = 4;
 /// The limit for films, and then for collections.

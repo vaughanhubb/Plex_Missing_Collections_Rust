@@ -18,13 +18,13 @@ const OLD: &str = "2001-01-01";
 
 // Mock library ------------------------------------------------------------
 
-struct Servers {
-    plex: MockServer,
-    tmdb: MockServer,
+pub(crate) struct Servers {
+    pub(crate) plex: MockServer,
+    pub(crate) tmdb: MockServer,
 }
 
 /// A Plex item with a TMDb ID. A test removes or adds the fields that it needs.
-fn item(id: u64, title: &str, tmdb_id: u64) -> Value {
+pub(crate) fn item(id: u64, title: &str, tmdb_id: u64) -> Value {
     json!({
         "ratingKey": id.to_string(),
         "title": title,
@@ -38,7 +38,7 @@ fn without_tmdb_id(mut item: Value) -> Value {
     item
 }
 
-fn with_thumb(mut item: Value, thumb: &str) -> Value {
+pub(crate) fn with_thumb(mut item: Value, thumb: &str) -> Value {
     item["thumb"] = json!(thumb);
     item
 }
@@ -65,11 +65,11 @@ fn with_episodes(mut season: Value, episodes: &[(u32, Option<&str>)]) -> Value {
 }
 
 /// A released season with one released episode.
-fn simple_season(number: u32) -> Value {
+pub(crate) fn simple_season(number: u32) -> Value {
     with_episodes(season(number, Some(OLD), 1), &[(1, Some(OLD))])
 }
 
-fn part(id: u64, title: &str, release_date: Option<&str>) -> Value {
+pub(crate) fn part(id: u64, title: &str, release_date: Option<&str>) -> Value {
     json!({ "id": id, "title": title, "release_date": release_date })
 }
 
@@ -99,7 +99,7 @@ fn show_response(seasons: &[Value], request: &Request) -> Value {
     body
 }
 
-async fn serve(server: &MockServer, route: &str, response: ResponseTemplate) {
+pub(crate) async fn serve(server: &MockServer, route: &str, response: ResponseTemplate) {
     Mock::given(method("GET"))
         .and(path(route))
         .respond_with(response)
@@ -108,7 +108,7 @@ async fn serve(server: &MockServer, route: &str, response: ResponseTemplate) {
 }
 
 /// Takes priority over the normal answer for the same route.
-async fn fail(server: &MockServer, route: &str, code: u16) {
+pub(crate) async fn fail(server: &MockServer, route: &str, code: u16) {
     Mock::given(path(route))
         .respond_with(status(code))
         .with_priority(1)
@@ -117,7 +117,7 @@ async fn fail(server: &MockServer, route: &str, code: u16) {
 }
 
 impl Servers {
-    async fn with_library(shows: Vec<Value>, movies: Vec<Value>) -> Self {
+    pub(crate) async fn with_library(shows: Vec<Value>, movies: Vec<Value>) -> Self {
         let servers = Self {
             plex: MockServer::start().await,
             tmdb: MockServer::start().await,
@@ -134,7 +134,7 @@ impl Servers {
     }
 
     /// `owned` are (season, episode) pairs.
-    async fn episodes(&self, show_id: u64, owned: &[(u32, u32)]) {
+    pub(crate) async fn episodes(&self, show_id: u64, owned: &[(u32, u32)]) {
         let leaves: Vec<_> = owned
             .iter()
             .map(|(season, number)| json!({ "parentIndex": season, "index": number }))
@@ -144,20 +144,26 @@ impl Servers {
         serve(&self.plex, &route, ok(body)).await;
     }
 
-    async fn tmdb_show(&self, id: u64, seasons: Vec<Value>) {
+    pub(crate) async fn tmdb_show(&self, id: u64, seasons: Vec<Value>) {
         Mock::given(path(format!("/tv/{id}")))
             .respond_with(move |request: &Request| ok(show_response(&seasons, request)))
             .mount(&self.tmdb)
             .await;
     }
 
-    async fn film(&self, id: u64, collection: Option<(u64, &str)>) {
+    pub(crate) async fn film(&self, id: u64, collection: Option<(u64, &str)>) {
         let collection = collection.map(|(id, name)| json!({ "id": id, "name": name }));
         let body = json!({ "belongs_to_collection": collection });
         serve(&self.tmdb, &format!("/movie/{id}"), ok(body)).await;
     }
 
-    async fn collection(&self, id: u64, name: &str, poster: Option<&str>, parts: Vec<Value>) {
+    pub(crate) async fn collection(
+        &self,
+        id: u64,
+        name: &str,
+        poster: Option<&str>,
+        parts: Vec<Value>,
+    ) {
         let body = json!({ "name": name, "overview": "", "poster_path": poster, "parts": parts });
         serve(&self.tmdb, &format!("/collection/{id}"), ok(body)).await;
     }
@@ -167,7 +173,7 @@ impl Servers {
         serve(&self.tmdb, route, ok(json!({ "results": results }))).await;
     }
 
-    fn clients(&self) -> (PlexClient, TmdbClient) {
+    pub(crate) fn clients(&self) -> (PlexClient, TmdbClient) {
         let url = self.plex.uri().parse().unwrap();
         let plex = PlexClient::new(url, &Secret::new("test-token")).unwrap();
         let base = self.tmdb.uri();

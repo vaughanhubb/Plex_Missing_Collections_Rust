@@ -49,8 +49,8 @@ The Rust process holds the credentials. The web view must never hold them after 
 - **SEC-21** Rust opens external links. The page sends a result type and a numeric ID, and Rust builds the
   `https://www.themoviedb.org/` address. Do not give the page a general command to open a URL.
 - **SEC-22** Do not load scripts, styles, fonts or images from the internet into the page. Package them with the application.
-- **SEC-23** An error that reaches the page contains a stable code and a fixed message. Write the detail to the log
-  after you apply SEC-04.
+- **SEC-23** An error that reaches the page contains a stable code and a fixed message. The application has no log file.
+  If you add one, apply SEC-04 before you write the detail to it.
 
 ## Tauri configuration
 

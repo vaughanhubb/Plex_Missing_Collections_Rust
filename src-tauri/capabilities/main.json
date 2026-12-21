@@ -1,7 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Permissions for the main window. The page calls no commands yet.",
+  "description": "Permissions for the main window. The page can call the five application commands only.",
   "windows": ["main"],
-  "permissions": []
+  "permissions": [
+    "allow-get-settings",
+    "allow-save-settings",
+    "allow-start-scan",
+    "allow-cancel-scan",
+    "allow-open-tmdb"
+  ]
 }

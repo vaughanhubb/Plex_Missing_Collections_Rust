@@ -49,18 +49,21 @@
         <h2 id="settings-title">Settings</h2>
         <button type="button" class="close" data-close aria-label="Close">&#10005;</button>
       </div>
-      <p class="hint">Prototype: nothing is stored.</p>
       <label>Plex server URL
         <input type="url" name="serverUrl" placeholder="http://192.168.1.10:32400" autocomplete="off" autofocus>
       </label>
       <label>Plex token
-        <input type="password" name="plexToken" placeholder="Stored" autocomplete="off">
+        <input type="password" name="plexToken" autocomplete="off">
         <span class="hint">A new value replaces the stored value.</span>
+        <span class="hint">In the Plex Web App, open an item, select Get Info, then View XML. The token is the value after X-Plex-Token= in the address.</span>
       </label>
       <label>TMDb API key or read access token
-        <input type="password" name="tmdbKey" placeholder="Stored" autocomplete="off">
+        <input type="password" name="tmdbKey" autocomplete="off">
         <span class="hint">A new value replaces the stored value.</span>
+        <span class="hint">Sign in to TMDb and copy the value from themoviedb.org/settings/api.</span>
       </label>
+      <p class="warning" role="alert"></p>
+      <p class="failure" role="alert"></p>
       <div class="buttons">
         <button type="button" class="button" data-close>Cancel</button>
         <button type="submit" class="button primary">Save</button>

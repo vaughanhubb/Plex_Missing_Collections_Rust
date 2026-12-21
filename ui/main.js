@@ -1,9 +1,9 @@
 import { el } from "./dom.js";
 import { createGrid } from "./grid.js";
 import { createLog } from "./log.js";
-import { createScan } from "./mock.js";
 import { createDetails, createSettings } from "./modal.js";
 import { countTo, moveMarker, slideAreas, slideDirection } from "./motion.js";
+import { createChannel, errorMessage, invoke, needsSettings } from "./tauri.js";
 
 /** An event of an earlier scan must not change the page. */
 export function isCurrentScan(event, scanId) {
@@ -23,7 +23,7 @@ const TILES = {
 function start() {
   const byId = (id) => document.getElementById(id);
   const openDetails = createDetails(byId("details"));
-  createSettings(byId("settings"), byId("open-settings"));
+  const settings = createSettings(byId("settings"), byId("open-settings"));
 
   const shows = createGrid(byId("area-tv"), {
     type: "show", noun: "TV shows", onSelect: openDetails,
@@ -107,7 +107,6 @@ function start() {
   const status = byId("status");
   const bar = byId("progress");
   let scanId = 0;
-  let scan = null;
   let done = 0;
   let total = 0;
 
@@ -123,7 +122,7 @@ function start() {
     status.textContent = `${text} (${done}/${total})`;
   }
 
-  function finish({ outcome, errorCode }) {
+  function finish({ outcome, error }) {
     // Move the focus before the button that holds it becomes disabled.
     const hadFocus = document.activeElement === cancelButton;
     scanButton.disabled = false;
@@ -137,8 +136,9 @@ function start() {
       status.textContent = "Scan was cancelled";
       log.message("Scan cancelled by user");
     } else {
-      status.textContent = "Scan failed";
-      log.message(`Scan failed (${errorCode})`);
+      status.textContent = error.message;
+      log.message(error.message);
+      if (needsSettings(error.code)) settings.open(error.message);
     }
   }
 
@@ -204,9 +204,22 @@ function start() {
     cancelButton.disabled = false;
     cancelButton.focus();
     scanButton.disabled = true;
-    scan = createScan(scanId, Number(new URLSearchParams(location.search).get("cards")) || 0, handle);
+    // Each scan has its own channel and number, so a late message of an earlier scan is ignored.
+    const id = scanId;
+    const channel = createChannel((message) => handle({ ...message, scanId: id }));
+    invoke("start_scan", { channel }).catch((error) => handle({
+      type: "finished", outcome: "failed", error: { code: error?.code, message: errorMessage(error) }, scanId: id,
+    }));
   });
-  cancelButton.addEventListener("click", () => scan.cancel());
+  cancelButton.addEventListener("click", () => {
+    invoke("cancel_scan").catch((error) => { status.textContent = errorMessage(error); });
+  });
+
+  // First start
+  invoke("get_settings").then(
+    ({ hasPlexToken, hasTmdbKey }) => { if (!hasPlexToken || !hasTmdbKey) settings.open(); },
+    (error) => { status.textContent = errorMessage(error); },
+  );
 }
 
 // The tests import this module without a page.
