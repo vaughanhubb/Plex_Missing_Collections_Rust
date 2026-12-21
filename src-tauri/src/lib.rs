@@ -2,6 +2,7 @@ pub mod config;
 pub mod http;
 pub mod models;
 pub mod plex;
+pub mod scanner;
 pub mod secret;
 pub mod tmdb;
 

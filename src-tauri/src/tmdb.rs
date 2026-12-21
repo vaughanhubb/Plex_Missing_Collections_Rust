@@ -34,7 +34,11 @@ impl TmdbClient {
         Self::with_base_urls(key, API_BASE, IMAGE_BASE)
     }
 
-    fn with_base_urls(key: Secret, api_base: &str, image_base: &str) -> Result<Self, ApiError> {
+    pub(crate) fn with_base_urls(
+        key: Secret,
+        api_base: &str,
+        image_base: &str,
+    ) -> Result<Self, ApiError> {
         Ok(Self {
             client: http::client(TIMEOUT)?,
             key,

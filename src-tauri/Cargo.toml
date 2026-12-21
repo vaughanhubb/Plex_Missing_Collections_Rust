@@ -16,6 +16,7 @@ unsafe_code = "forbid"
 tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 jiff = { version = "1.1.1", features = ["serde"] }
 keyring-core = "1.1.0"
 # `native-tls` uses the certificate store of Windows, which an antivirus program can extend.
