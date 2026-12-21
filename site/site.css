@@ -15,6 +15,10 @@ body { display: block; height: auto; overflow: visible; line-height: 1.55; }
 .links a:focus-visible { outline-offset: -2px; }
 
 .lead { max-width: 44rem; margin-block: 32px 24px; font-size: 1.2rem; }
+.download { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: 32px; }
+.download .button { padding: 12px 24px; text-decoration: none; }
+.download .button:hover { filter: brightness(1.12); }
+.download .hint { flex: 1 1 260px; max-width: 34rem; margin: 0; font-size: 0.9rem; }
 .shot { display: block; }
 .shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; }
 .hint { margin-top: 10px; }

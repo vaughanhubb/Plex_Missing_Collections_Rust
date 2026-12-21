@@ -46,7 +46,7 @@ The screenshots show sample data. The titles and the posters are not real.
 
 ## Install
 
-1. Build the installer (see "Development"), or get `Plex Missing Collections_<version>_x64-setup.exe` from its owner.
+1. Download [the installer](https://github.com/vaughanhubb/Plex_Missing_Collections_Rust/releases/latest/download/Plex-Missing-Collections_x64-setup.exe).
 2. Run the installer.
 
 The installer has no code signature, so Windows can show a warning that the publisher is unknown.
