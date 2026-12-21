@@ -40,7 +40,7 @@ impl TmdbClient {
         image_base: &str,
     ) -> Result<Self, ApiError> {
         Ok(Self {
-            client: http::client(TIMEOUT)?,
+            client: http::client(TIMEOUT).build()?,
             key,
             api_base: api_base.to_owned(),
             image_base: image_base.to_owned(),

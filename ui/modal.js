@@ -126,6 +126,7 @@ export function createSettings(dialog, button) {
   const save = form.querySelector('[type="submit"]');
   const warning = form.querySelector(".warning");
   const failure = form.querySelector(".failure");
+  let closes = 0;
   const close = () => dialog.close();
   const unchanged = () => [...form.querySelectorAll("input")].every((input) => input.value === input.defaultValue);
 
@@ -160,6 +161,8 @@ export function createSettings(dialog, button) {
   }
 
   async function submit() {
+    // If the user closes the modal during the save, the save must not change what they do next.
+    const opening = closes;
     save.disabled = true;
     notify(failure, "");
     try {
@@ -168,18 +171,21 @@ export function createSettings(dialog, button) {
         plexToken: plexToken.value.trim() ? plexToken.value : null,
         tmdbKey: tmdbKey.value.trim() ? tmdbKey.value : null,
       });
-      plexToken.value = "";
-      tmdbKey.value = "";
-      serverUrl.defaultValue = serverUrl.value;
+      if (closes === opening) {
+        plexToken.value = "";
+        tmdbKey.value = "";
+        serverUrl.defaultValue = serverUrl.value;
+      }
       const saved = await invoke("get_settings");
-      serverUrl.value = saved.serverUrl ?? "";
+      if (closes === opening) serverUrl.value = saved.serverUrl ?? "";
       show(saved);
       // The user must see the warning, also if the modal closed during the save.
       if (saved.unencrypted) dialog.showModal();
-      else close();
+      else if (closes === opening) close();
     } catch (error) {
       notify(failure, errorMessage(error));
     }
+    if (closes !== opening) return;
     save.disabled = false;
     // A disabled button loses the focus.
     if (dialog.open && !dialog.contains(document.activeElement)) save.focus();
@@ -187,6 +193,7 @@ export function createSettings(dialog, button) {
 
   wireDismiss(dialog, close, unchanged);
   dialog.addEventListener("close", () => {
+    closes += 1;
     form.reset();
     warning.textContent = "";
     failure.textContent = "";

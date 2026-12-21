@@ -10,6 +10,26 @@ export function isCurrentScan(event, scanId) {
   return event.scanId === scanId;
 }
 
+/**
+ * The part of the scan that is done. The number of collections is known only after all shows and films, so
+ * the collections have their own part at the end of the bar. Otherwise the bar would move backwards.
+ */
+const LIBRARY_PART = 0.85;
+export function scanFraction(done, library, collections) {
+  if (done < library) return LIBRARY_PART * done / library;
+  if (collections === null) return library ? LIBRARY_PART : 0;
+  return collections ? LIBRARY_PART + (1 - LIBRARY_PART) * (done - library) / collections : 1;
+}
+
+/** Adds one show to the statistics. Every number is a number of shows. */
+export function countShow(tv, result) {
+  tv.shows += 1;
+  tv.missing += result.missingSeasonCount > 0;
+  tv.episodes += result.missingEpisodeCount > 0;
+  tv.complete += result.status === "complete";
+  tv.error += result.status === "error";
+}
+
 // Each tile: [key, label, status colour]
 const TILES = {
   tv: [["shows", "Shows checked"], ["missing", "Missing seasons", "missing"],
@@ -108,10 +128,11 @@ function start() {
   const bar = byId("progress");
   let scanId = 0;
   let done = 0;
-  let total = 0;
+  let library = 0; // The number of shows and films.
+  let collectionCount = null;
 
   function showProgress() {
-    const fraction = total ? done / total : 0;
+    const fraction = scanFraction(done, library, collectionCount);
     bar.style.setProperty("--progress", fraction);
     bar.setAttribute("aria-valuenow", String(Math.round(fraction * 100)));
   }
@@ -119,7 +140,7 @@ function start() {
   function advance(text) {
     done += 1;
     showProgress();
-    status.textContent = `${text} (${done}/${total})`;
+    status.textContent = `${text} (${done}/${library + (collectionCount ?? 0)})`;
   }
 
   function finish({ outcome, error }) {
@@ -144,18 +165,13 @@ function start() {
 
   const handlers = {
     total({ shows: showCount, movies }) {
-      total = showCount + movies;
+      library = showCount + movies;
       status.textContent = `Found ${showCount} shows and ${movies} movies. Checking against TMDb\u2026`;
     },
     show({ result }) {
       shows.add(result);
       log.result("show", result);
-      const tv = stats.tv;
-      tv.shows += 1;
-      tv.missing += result.missingSeasonCount > 0;
-      tv.episodes += result.missingEpisodeCount;
-      tv.complete += result.status === "complete";
-      tv.error += result.status === "error";
+      countShow(stats.tv, result);
       advance(`Checked ${result.title}`);
     },
     movie({ title, error }) {
@@ -167,7 +183,8 @@ function start() {
       advance(`Looked up ${title}`);
     },
     collectionsFound({ count }) {
-      total += count;
+      collectionCount = count;
+      showProgress();
       status.textContent = `Checking ${count} movie collections\u2026`;
     },
     collection({ result }) {
@@ -198,7 +215,8 @@ function start() {
     log.clear();
     resetStats();
     done = 0;
-    total = 0;
+    library = 0;
+    collectionCount = null;
     showProgress();
     status.textContent = "Connecting to Plex\u2026";
     cancelButton.disabled = false;
@@ -214,6 +232,9 @@ function start() {
   cancelButton.addEventListener("click", () => {
     invoke("cancel_scan").catch((error) => { status.textContent = errorMessage(error); });
   });
+
+  // After a reload, a scan of the earlier page would continue without a Cancel button.
+  invoke("cancel_scan").catch(() => {}); // Without this call the page still works.
 
   // First start
   invoke("get_settings").then(

@@ -102,6 +102,7 @@ mod tests {
 
     async fn request_error() -> ApiError {
         let error = crate::http::client(std::time::Duration::from_secs(5))
+            .build()
             .unwrap()
             .get("http://127.0.0.1:1/movie?api_key=test-key")
             .send()

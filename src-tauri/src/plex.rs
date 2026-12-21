@@ -33,7 +33,8 @@ impl PlexClient {
             HeaderValue::from_str(token.expose()).map_err(|_| ApiError::Unauthorized)?;
         token.set_sensitive(true);
         Ok(Self {
-            http: http::client(TIMEOUT)?,
+            // A proxy would receive the token in clear text if the server URL is `http`.
+            http: http::client(TIMEOUT).no_proxy().build()?,
             server_url,
             token,
         })
@@ -637,5 +638,28 @@ mod tests {
         let url = Url::parse("http://127.0.0.1:1").unwrap();
         let result = PlexClient::new(url, &Secret::new("test\ntoken"));
         assert!(matches!(result, Err(ApiError::Unauthorized)));
+    }
+
+    /// The proxy variables apply to a whole process, so
+    /// this test starts itself again with a proxy.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_token_does_not_go_to_a_proxy() {
+        const CHILD: &str = "PLEX_PROXY_TEST";
+        if std::env::var_os(CHILD).is_some() {
+            let url = Url::parse("http://127.0.0.1:1").unwrap();
+            let client = PlexClient::new(url, &Secret::new("test-token")).unwrap();
+            assert!(client.shows().await.is_err());
+            return;
+        }
+        let proxy = MockServer::start().await;
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "plex::tests::the_token_does_not_go_to_a_proxy"])
+            .env(CHILD, "1")
+            .env("HTTP_PROXY", proxy.uri())
+            .env_remove("NO_PROXY")
+            .output()
+            .unwrap();
+        assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+        assert!(proxy.received_requests().await.unwrap().is_empty());
     }
 }

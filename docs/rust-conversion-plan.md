@@ -1,6 +1,6 @@
 # Rust conversion plan
 
-Status, 2026-12-21: stages 0 to 4 are complete. Stage 5 is next.
+Status, 2026-12-21: stages 0 to 5 are complete. Stage 6 is next.
 
 ## Goal
 
@@ -99,8 +99,9 @@ Use these rules as the test list for stages 2 and 3. The Python source is the re
 1. Group films by their TMDb collection. A film without a collection produces no card.
 2. A film is upcoming if it has no release date or a future date. An upcoming film is not missing.
 3. An owned film counts as released, whatever its date is.
-4. Sort the films in a collection by release date, with undated films last.
-5. If the collection has no TMDb poster, use the Plex poster of one of its films.
+4. A film on Plex is owned, also if TMDb does not return its collection. The Python version reports it as missing.
+5. Sort the films in a collection by release date, with undated films last.
+6. If the collection has no TMDb poster, use the Plex poster of one of its films.
 
 **General**
 
@@ -118,6 +119,9 @@ Use these rules as the test list for stages 2 and 3. The Python source is the re
 | The settings window loads the stored credentials into its fields. | The page shows only "Stored". A new value replaces the stored value (SEC-02). |
 | If no credential store is available, the credentials go into `settings.json`. | The application shows an error (SEC-01). |
 | A wrong TMDb key gives one error for each title. | The scan stops with one clear message (CS-18). |
+| The "Missing episodes" total counts episodes. | Each total for TV shows counts shows. |
+| The "Missing episodes" filter omits a show that also lacks whole seasons. | It includes that show. |
+| The count of a season can be more than its aired episodes, such as "37 / 26". | It counts only aired episodes. |
 | A cancelled scan waits for the current requests. | Cancellation stops the current requests. |
 
 ## Settings and credentials from the Python version
@@ -253,7 +257,7 @@ Give `black-box-tester` a copy of the "Interface design" section, not this file.
 ### Stage 6: Release
 
 1. Update `README.md` for the Rust version (`document-writer`, 50,000).
-2. Build the installer with `cargo tauri build`.
+2. Build the installer with `cargo tauri build -- --locked`.
 3. Get approval from the owner, then delete `src/` and `pyproject.toml`. The git history keeps the Python version.
 
 ## Risks

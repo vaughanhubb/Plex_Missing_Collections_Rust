@@ -76,20 +76,28 @@ pub struct Season {
     pub number: u32,
     pub name: String,
     pub status: Status,
+    /// The aired episodes that are on Plex, so that it is never more than `aired_count`.
     pub owned_count: usize,
     pub aired_count: usize,
     pub missing_episodes: Vec<Episode>,
 }
 
 impl Season {
+    /// `on_plex` is the number of episodes on Plex. It can include episodes that TMDb does not list or
+    /// that have not aired.
     pub fn new(
         number: u32,
         name: String,
-        owned_count: usize,
+        on_plex: usize,
         aired_count: usize,
         missing_episodes: Vec<Episode>,
     ) -> Self {
-        let status = if owned_count == 0 {
+        let owned_count = if on_plex == 0 {
+            0
+        } else {
+            aired_count.saturating_sub(missing_episodes.len())
+        };
+        let status = if on_plex == 0 {
             Status::Missing
         } else if missing_episodes.is_empty() {
             Status::Complete

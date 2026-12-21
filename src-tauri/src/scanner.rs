@@ -22,7 +22,7 @@ const SHOW_CHECKS: usize = 4;
 /// The limit for films, and then for collections.
 const FILM_CHECKS: usize = 6;
 
-/// The page displays these texts.
+/// The page displays these texts, with the HTTP status after a failure if there is one.
 const NO_MATCH: &str = "No TMDb match found";
 const NO_SEASONS: &str = "TMDb has no released seasons for this show";
 const PLEX_FAILED: &str = "Plex did not return the episodes of this show";
@@ -43,7 +43,7 @@ pub enum ScanEvent {
     },
     Movie {
         title: String,
-        error: Option<&'static str>,
+        error: Option<String>,
     },
     CollectionsFound {
         count: usize,
@@ -104,18 +104,20 @@ pub async fn scan(
         .collect();
     let mut lookups = stream::iter(lookups).buffer_unordered(FILM_CHECKS);
     let mut groups = BTreeMap::<u64, Group>::new();
-    while let Some((position, movie, found)) = lookups.next().await {
+    // The TMDb IDs of all films on Plex, so that a film with a failed lookup is not reported as missing.
+    let mut owned = BTreeSet::new();
+    while let Some((position, movie, (tmdb_id, found))) = lookups.next().await {
+        owned.extend(tmdb_id);
         let error = match found {
-            Ok(Some((tmdb_id, collection))) => {
+            Ok(collection) => {
                 if let Some(collection) = collection {
                     let group = groups
                         .entry(collection.id)
                         .or_insert_with(|| Group::new(collection));
-                    group.add(tmdb_id, position, movie);
+                    group.add(position, movie);
                 }
-                None
+                tmdb_id.is_none().then(|| NO_MATCH.to_owned())
             }
-            Ok(None) => Some(NO_MATCH),
             Err(error) => Some(item_error(error, ScanError::Tmdb, TMDB_FAILED)?),
         };
         emit(ScanEvent::Movie {
@@ -129,7 +131,7 @@ pub async fn scan(
 
     let checks: Vec<_> = groups
         .into_values()
-        .map(|group| check_collection(tmdb, group, today))
+        .map(|group| check_collection(tmdb, group, &owned, today))
         .collect();
     let mut checks = stream::iter(checks).buffer_unordered(FILM_CHECKS);
     while let Some(event) = checks.next().await {
@@ -141,7 +143,6 @@ pub async fn scan(
 /// The films on Plex that belong to one collection.
 struct Group {
     collection: CollectionRef,
-    owned: BTreeSet<u64>,
     /// The library position and the thumb of the first film that has a thumb.
     thumb: Option<(usize, String)>,
 }
@@ -150,14 +151,12 @@ impl Group {
     fn new(collection: CollectionRef) -> Self {
         Self {
             collection,
-            owned: BTreeSet::new(),
             thumb: None,
         }
     }
 
     /// Lookups finish in any order, so `position` decides which thumb is first.
-    fn add(&mut self, tmdb_id: u64, position: usize, movie: &LibraryItem) {
-        self.owned.insert(tmdb_id);
+    fn add(&mut self, position: usize, movie: &LibraryItem) {
         if let Some(thumb) = &movie.thumb
             && self
                 .thumb
@@ -173,11 +172,12 @@ impl Group {
 fn item_error(
     error: ApiError,
     stop: fn(ApiError) -> ScanError,
-    message: &'static str,
-) -> Result<&'static str, ScanError> {
+    message: &str,
+) -> Result<String, ScanError> {
     match error {
         ApiError::Unauthorized => Err(stop(error)),
-        _ => Ok(message),
+        ApiError::Status(status) => Ok(format!("{message} (status {status})")),
+        _ => Ok(message.to_owned()),
     }
 }
 
@@ -191,13 +191,13 @@ async fn check_show(
         let posters = show.thumb.iter().cloned().map(PosterSource::Plex).collect();
         Ok(ScanEvent::Show { result, posters })
     };
-    let failed = |tmdb_id, message| event(ShowResult::failed(show, tmdb_id, message));
+    let failed = |tmdb_id, message: &str| event(ShowResult::failed(show, tmdb_id, message));
 
     let owned = match plex.owned_episodes(show.id).await {
         Ok(owned) => owned,
         Err(error) => {
             let message = item_error(error, ScanError::Plex, PLEX_FAILED)?;
-            return failed(show.tmdb_id, message);
+            return failed(show.tmdb_id, &message);
         }
     };
     let found = match show.tmdb_id {
@@ -207,7 +207,7 @@ async fn check_show(
     let tmdb_id = match found {
         Ok(Some(id)) => id,
         Ok(None) => return failed(None, NO_MATCH),
-        Err(error) => return failed(None, item_error(error, ScanError::Tmdb, TMDB_FAILED)?),
+        Err(error) => return failed(None, &item_error(error, ScanError::Tmdb, TMDB_FAILED)?),
     };
     // Season 0 holds the specials.
     let numbers = owned
@@ -219,7 +219,7 @@ async fn check_show(
         Ok(listed) => listed,
         Err(error) => {
             let message = item_error(error, ScanError::Tmdb, TMDB_FAILED)?;
-            return failed(Some(tmdb_id), message);
+            return failed(Some(tmdb_id), &message);
         }
     };
 
@@ -268,35 +268,38 @@ fn compare_seasons(
     seasons.into_values().collect()
 }
 
-/// Returns the TMDb ID of the film and its collection, or `None` if TMDb has no match.
+/// Returns the TMDb ID of the film, or `None` if TMDb has no match, and its collection. The ID is
+/// also returned if only the request for the collection fails.
 async fn look_up_movie(
     tmdb: &TmdbClient,
     movie: &LibraryItem,
-) -> Result<Option<(u64, Option<CollectionRef>)>, ApiError> {
-    let id = match movie.tmdb_id {
-        Some(id) => Some(id),
-        None => tmdb.search_movie(&movie.title, movie.year).await?,
+) -> (Option<u64>, Result<Option<CollectionRef>, ApiError>) {
+    let found = match movie.tmdb_id {
+        Some(id) => Ok(Some(id)),
+        None => tmdb.search_movie(&movie.title, movie.year).await,
     };
-    let Some(id) = id else {
-        return Ok(None);
-    };
-    Ok(Some((id, tmdb.collection_of(id).await?)))
+    match found {
+        Ok(Some(id)) => (Some(id), tmdb.collection_of(id).await),
+        Ok(None) => (None, Ok(None)),
+        Err(error) => (None, Err(error)),
+    }
 }
 
 async fn check_collection(
     tmdb: &TmdbClient,
     group: Group,
+    owned: &BTreeSet<u64>,
     today: Date,
 ) -> Result<ScanEvent, ScanError> {
     let mut posters = Vec::new();
     let result = match tmdb.collection(group.collection.id).await {
         Ok(found) => {
             posters.extend(found.poster_path.clone().map(PosterSource::Tmdb));
-            compare_collection(group.collection, found, &group.owned, today)
+            compare_collection(group.collection, found, owned, today)
         }
         Err(error) => {
             let message = item_error(error, ScanError::Tmdb, TMDB_FAILED)?;
-            CollectionResult::failed(group.collection, message)
+            CollectionResult::failed(group.collection, &message)
         }
     };
     posters.extend(group.thumb.map(|(_, thumb)| PosterSource::Plex(thumb)));

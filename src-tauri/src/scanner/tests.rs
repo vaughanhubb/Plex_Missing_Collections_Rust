@@ -242,7 +242,7 @@ fn movie_events(events: &[ScanEvent]) -> Vec<(&str, Option<&str>)> {
     let mut movies: Vec<_> = events
         .iter()
         .filter_map(|event| match event {
-            ScanEvent::Movie { title, error } => Some((title.as_str(), *error)),
+            ScanEvent::Movie { title, error } => Some((title.as_str(), error.as_deref())),
             _ => None,
         })
         .collect();
@@ -264,6 +264,10 @@ fn only_collection(events: &[ScanEvent]) -> (&CollectionResult, &[PosterSource])
     let found = collections(events);
     assert_eq!(found.len(), 1, "{found:?}");
     found[0]
+}
+
+fn with_status(message: &str, status: u16) -> String {
+    format!("{message} (status {status})")
 }
 
 fn statuses(movies: &[Movie]) -> Vec<(u64, MovieStatus)> {
@@ -329,15 +333,16 @@ async fn an_undated_episode_does_not_count() {
 }
 
 #[tokio::test]
-async fn owned_count_is_the_number_of_episode_numbers_on_plex() {
+async fn owned_count_is_the_number_of_aired_episodes_on_plex() {
     let episodes = [(1, Some(OLD)), (2, Some(OLD)), (3, Some(TOMORROW))];
     let seasons = vec![with_episodes(season(1, Some(OLD), 3), &episodes)];
-    // Episode 1 has two files.
-    let servers = one_show(&[(1, 1), (1, 1), (1, 3)], seasons).await;
+    // Episode 1 has two files, episode 3 has not aired and TMDb does not list episode 9.
+    let servers = one_show(&[(1, 1), (1, 1), (1, 3), (1, 9)], seasons).await;
 
     let events = servers.scan().await;
 
-    assert_eq!(only_season(&events).owned_count, 2);
+    let season = only_season(&events);
+    assert_eq!((season.owned_count, season.aired_count), (1, 2));
 }
 
 #[tokio::test]
@@ -478,7 +483,7 @@ async fn a_plex_failure_for_one_show_does_not_stop_the_other_shows() {
 
     let events = servers.scan().await;
 
-    assert_only_the_first_show_failed(&events, PLEX_FAILED);
+    assert_only_the_first_show_failed(&events, &with_status(PLEX_FAILED, 500));
 }
 
 #[tokio::test]
@@ -488,7 +493,7 @@ async fn a_tmdb_server_error_for_one_show_does_not_stop_the_other_shows() {
 
     let events = servers.scan().await;
 
-    assert_only_the_first_show_failed(&events, TMDB_FAILED);
+    assert_only_the_first_show_failed(&events, &with_status(TMDB_FAILED, 500));
 }
 
 #[tokio::test]
@@ -498,7 +503,7 @@ async fn a_show_that_tmdb_does_not_find_by_id_is_a_tmdb_failure() {
 
     let events = servers.scan().await;
 
-    assert_only_the_first_show_failed(&events, TMDB_FAILED);
+    assert_only_the_first_show_failed(&events, &with_status(TMDB_FAILED, 404));
 }
 
 #[tokio::test]
@@ -510,7 +515,7 @@ async fn a_failed_show_search_is_a_tmdb_failure_and_not_a_missing_match() {
 
     let events = servers.scan().await;
 
-    assert_eq!(show(&events, 1).description, TMDB_FAILED);
+    assert_eq!(show(&events, 1).description, with_status(TMDB_FAILED, 500));
 }
 
 // Films ---------------------------------------------------------------------
@@ -602,8 +607,37 @@ async fn a_tmdb_failure_for_one_film_does_not_stop_the_other_films() {
 
     assert_eq!(
         movie_events(&events),
-        [("Copper Road", Some(TMDB_FAILED)), ("Dune Lake", None)]
+        [
+            ("Copper Road", Some(&*with_status(TMDB_FAILED, 500))),
+            ("Dune Lake", None)
+        ]
     );
+}
+
+#[tokio::test]
+async fn an_owned_film_is_not_missing_after_its_own_lookup_failed() {
+    // Film 2 has its TMDb ID from Plex, and film 3 has it from a search.
+    let servers = Servers::with_library(
+        vec![],
+        vec![
+            item(1, "Copper Road", 11),
+            item(2, "Copper Road 2", 12),
+            json!({ "ratingKey": "3", "title": "Copper Road 3" }),
+        ],
+    )
+    .await;
+    servers.search("/search/movie", &[13]).await;
+    servers.film(11, Some((50, "Copper Collection"))).await;
+    fail(&servers.tmdb, "/movie/12", 500).await;
+    fail(&servers.tmdb, "/movie/13", 500).await;
+    let parts = [11, 12, 13].map(|id| part(id, "Copper Road", Some(OLD)));
+    servers
+        .collection(50, "Copper Collection", None, parts.to_vec())
+        .await;
+
+    let events = servers.scan().await;
+    let (result, _) = only_collection(&events);
+    assert_eq!((result.owned_count, result.missing_count), (3, 0));
 }
 
 #[tokio::test]
@@ -614,7 +648,10 @@ async fn a_failed_film_search_is_a_tmdb_failure() {
 
     let events = servers.scan().await;
 
-    assert_eq!(movie_events(&events), [("Copper Road", Some(TMDB_FAILED))]);
+    assert_eq!(
+        movie_events(&events),
+        [("Copper Road", Some(&*with_status(TMDB_FAILED, 500)))]
+    );
 }
 
 #[tokio::test]
@@ -691,7 +728,7 @@ async fn a_failed_collection_keeps_its_id_and_name() {
     let (result, _) = only_collection(&events);
     assert_eq!((result.id, result.title.as_str()), (50, "Road Films"));
     assert_eq!(result.status, Status::Error);
-    assert_eq!(result.description, TMDB_FAILED);
+    assert_eq!(result.description, with_status(TMDB_FAILED, 500));
 }
 
 // Event order ---------------------------------------------------------------

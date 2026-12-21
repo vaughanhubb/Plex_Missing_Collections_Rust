@@ -48,8 +48,9 @@ h2 { font-size: 1.5rem; font-weight: 650; }
   background: var(--surface);
   white-space: nowrap;
 }
-.button:hover:enabled { background: var(--raised); }
+.button:not(.primary):hover:enabled { background: var(--raised); }
 .button.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.button.primary:hover:enabled { filter: brightness(1.12); }
 
 .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 0 28px; }
 .tile { display: flex; flex-direction: column-reverse; padding: 10px 14px; border-radius: 10px; background: var(--surface); }

@@ -2,7 +2,9 @@ import { COLLECTION_STATUS_LABELS, SHOW_STATUS_LABELS, el, poster } from "./dom.
 import { glide } from "./motion.js";
 
 export function matches(result, query, status) {
-  return (status === null || result.status === status)
+  // The status of a show that lacks seasons and also episodes is "missing".
+  const hasStatus = result.status === status || (status === "partial" && result.missingEpisodeCount > 0);
+  return (status === null || hasStatus)
     && result.title.toLowerCase().includes(query.trim().toLowerCase());
 }
 

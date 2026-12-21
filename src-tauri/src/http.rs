@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use reqwest::{Client, Response, StatusCode, redirect};
+use reqwest::{ClientBuilder, Response, StatusCode, redirect};
 use serde::de::DeserializeOwned;
 
 const MAX_JSON_BYTES: usize = 32 * 1024 * 1024;
@@ -38,11 +38,10 @@ pub struct Image {
 }
 
 /// Redirects are off, because a redirect could send a credential to a different host.
-pub fn client(timeout: Duration) -> Result<Client, ApiError> {
-    Ok(Client::builder()
+pub fn client(timeout: Duration) -> ClientBuilder {
+    ClientBuilder::new()
         .timeout(timeout)
         .redirect(redirect::Policy::none())
-        .build()?)
 }
 
 pub fn check_status(response: Response) -> Result<Response, ApiError> {
@@ -100,7 +99,7 @@ mod tests {
             .respond_with(template)
             .mount(&server)
             .await;
-        let client = client(Duration::from_secs(5)).unwrap();
+        let client = client(Duration::from_secs(5)).build().unwrap();
         let response = client.get(server.uri()).send().await.unwrap();
         (server, response)
     }
@@ -108,6 +107,7 @@ mod tests {
     #[tokio::test]
     async fn an_error_does_not_contain_the_url() {
         let error = client(Duration::from_secs(5))
+            .build()
             .unwrap()
             .get("http://127.0.0.1:1/movie?api_key=test-key")
             .send()
