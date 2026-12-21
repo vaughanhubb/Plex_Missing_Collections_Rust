@@ -3,6 +3,7 @@ import time
 import requests
 
 BASE_URL = "https://api.themoviedb.org/3"
+IMAGE_URL = "https://image.tmdb.org/t/p"
 MAX_APPEND = 20  # TMDb's limit on append_to_response entries per request
 
 
@@ -37,6 +38,30 @@ class TMDbAPI:
             if results:
                 return results[0]["id"]
         return None
+
+    def search_movie(self, title, year=None):
+        """Return the TMDb ID of the best match for a movie title, or None."""
+        attempts = [{"query": title, "year": year}] if year else []
+        attempts.append({"query": title})
+        for params in attempts:
+            results = self._get("/search/movie", **params).get("results")
+            if results:
+                return results[0]["id"]
+        return None
+
+    def get_movie(self, tmdb_id):
+        return self._get(f"/movie/{tmdb_id}")
+
+    def get_collection(self, collection_id):
+        return self._get(f"/collection/{collection_id}")
+
+    def fetch_image(self, path, size="w342"):
+        """Download a TMDb image (e.g. a poster_path). Returns bytes or None."""
+        if not path:
+            return None
+        response = requests.get(f"{IMAGE_URL}/{size}{path}", timeout=self.timeout)
+        response.raise_for_status()
+        return response.content
 
     def get_show(self, tmdb_id, season_numbers=()):
         """Fetch show details plus full episode lists for the requested seasons.

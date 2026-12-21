@@ -19,13 +19,20 @@ class PlexAPI:
         except Exception as e:
             raise ConnectionError(f"Plex connection failed: {e}") from e
 
+    def _get_all(self, section_type):
+        items = []
+        for section in self.plex.library.sections():
+            if section.type == section_type:
+                items.extend(section.all())
+        return sorted(items, key=lambda i: (i.titleSort or i.title).lower())
+
     def get_all_shows(self):
         """Get every show from all TV libraries on the server."""
-        shows = []
-        for section in self.plex.library.sections():
-            if section.type == "show":
-                shows.extend(section.all())
-        return sorted(shows, key=lambda s: (s.titleSort or s.title).lower())
+        return self._get_all("show")
+
+    def get_all_movies(self):
+        """Get every movie from all movie libraries on the server."""
+        return self._get_all("movie")
 
     @staticmethod
     def get_owned_episodes(show):
@@ -48,7 +55,7 @@ class PlexAPI:
         return None
 
     @staticmethod
-    def clean_show_title(title):
+    def clean_title(title):
         """Strip trailing year / country tags, e.g. 'The Office (US)' or 'Doctor Who (2005)'."""
         return re.sub(r"\s*\((\d{4}|[A-Z]{2,3})\)\s*$", "", title).strip() or title
 

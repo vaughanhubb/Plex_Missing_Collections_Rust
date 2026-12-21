@@ -73,6 +73,14 @@ class _Overlay:
     def text_width(self, text, size):
         return self.draw.textlength(text, font=font(size * SCALE)) / SCALE
 
+    def truncate(self, text, size, max_width):
+        """Shorten text with an ellipsis so it fits within max_width."""
+        if self.text_width(text, size) <= max_width:
+            return text
+        while text and self.text_width(text + "…", size) > max_width:
+            text = text[:-1]
+        return text.rstrip() + "…"
+
     def pill_width(self, text, size=11):
         return int(self.text_width(text, size)) + 12
 
@@ -94,8 +102,8 @@ class _Overlay:
         return Image.alpha_composite(base.convert("RGBA"), layer).convert("RGB")
 
 
-def _badges(result):
-    """Status badges shown in the corner of a card."""
+def show_badges(result):
+    """Status badges shown in the corner of a TV show card."""
     if result.error:
         return [("Unmatched", COLORS["error"])]
     badges = []
@@ -108,10 +116,20 @@ def _badges(result):
     return badges or [("Complete", COLORS["complete"])]
 
 
-def render_card(poster, result):
+def collection_badges(result):
+    """Status badges shown in the corner of a movie collection card."""
+    if result.error:
+        return [("Error", COLORS["error"])]
+    if result.missing:
+        return [(f"{len(result.missing)} missing", COLORS["missing"])]
+    return [("Complete", COLORS["complete"])]
+
+
+def render_card(poster, badges):
+    """Card-sized poster with (text, color) badges in the bottom-right corner."""
     overlay = _Overlay()
     x = CARD_SIZE[0] - 6
-    for text, color in reversed(_badges(result)):
+    for text, color in reversed(badges):
         x -= overlay.pill_width(text)
         overlay.pill(x, CARD_SIZE[1] - 26, text, color)
         x -= 4
@@ -133,9 +151,46 @@ def _flow_badges(overlay, items, y, color, max_y, margin=10):
     return y + line_height + 10
 
 
-def render_hover(poster, result):
+def _darkened(poster):
+    return ImageEnhance.Brightness(poster.resize(CARD_SIZE, Image.LANCZOS)).enhance(0.25)
+
+
+def render_collection_hover(poster, result):
+    """Darkened poster with a badge for every released movie missing from the collection."""
+    base = _darkened(poster)
+    overlay = _Overlay()
+    cx, cy = CARD_SIZE[0] / 2, CARD_SIZE[1] / 2
+    max_y = CARD_SIZE[1] - 30
+    margin = 10
+
+    if result.error:
+        overlay.text((cx, cy), "\n".join(textwrap.wrap(result.error, 18)), 12,
+                     COLORS["muted"], anchor="mm", align="center")
+    elif not result.missing:
+        overlay.check_mark(cx, cy - 10, COLORS["complete"])
+        overlay.text((cx, cy + 25), "Collection complete", 11, COLORS["text"], anchor="mm")
+    else:
+        overlay.text((margin, margin), f"MISSING {len(result.missing)} OF {len(result.released)}",
+                     10, COLORS["muted"])
+        y = margin + 16
+        for i, movie in enumerate(result.missing):
+            remaining = len(result.missing) - i
+            if remaining > 1 and y + 45 > max_y:  # No room for this badge plus a "+N" badge
+                overlay.pill(margin, y, f"+{remaining} more", COLORS["error"])
+                break
+            year = f" ({movie.year})" if movie.year else ""
+            available = CARD_SIZE[0] - 2 * margin - 12 - overlay.text_width(year, 11)
+            label = overlay.truncate(movie.title, 11, available) + year
+            _, height = overlay.pill(margin, y, label, COLORS["missing"])
+            y += height + 5
+
+    overlay.text((cx, CARD_SIZE[1] - 14), "Click for details", 10, COLORS["muted"], anchor="mm")
+    return overlay.composite(base)
+
+
+def render_show_hover(poster, result):
     """Darkened poster with a badge for every missing season and incomplete season."""
-    base = ImageEnhance.Brightness(poster.resize(CARD_SIZE, Image.LANCZOS)).enhance(0.25)
+    base = _darkened(poster)
     overlay = _Overlay()
     cx, cy = CARD_SIZE[0] / 2, CARD_SIZE[1] / 2
     max_y = CARD_SIZE[1] - 30

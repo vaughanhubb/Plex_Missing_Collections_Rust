@@ -5,14 +5,18 @@ from threading import Event, Thread
 import ttkbootstrap as ttk
 
 from config_manager import ConfigManager
+from models import CollectionResult
 from plex_api import PlexAPI
-from scanner import LibraryScanner
+from scanner import CollectionScanner, LibraryScanner
 from tmdb_api import TMDbAPI
-from widgets import ConfigDialog, LogView, PosterGrid, ShowDetailWindow
+from widgets import (COLLECTION_STATUS_LABELS, SHOW_STATUS_LABELS, CollectionDetailWindow,
+                     ConfigDialog, LogView, PosterGrid, ShowDetailWindow, StatTiles,
+                     collection_subtitle, show_subtitle)
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
 POLL_MS = 100
+TV, MOVIES = "tv", "movies"
 
 
 class PlexMissingSeasonsApp:
@@ -22,7 +26,23 @@ class PlexMissingSeasonsApp:
         self._cancel_event = Event()
         self._queue = queue.Queue()
         self._scanning = False
-        self.stats = {}
+        self._progress = 0
+        self._stats_mode = TV
+        self.stats = {TV: {}, MOVIES: {}}
+
+        colors = self.root.style.colors
+        self.tile_defs = {
+            TV: (("shows", "Shows checked", colors.fg),
+                 ("missing", "Missing seasons", colors.danger),
+                 ("episodes", "Missing episodes", colors.warning),
+                 ("complete", "Complete shows", colors.success),
+                 ("error", "Unmatched", colors.light)),
+            MOVIES: (("movies", "Movies checked", colors.fg),
+                     ("incomplete", "Incomplete collections", colors.danger),
+                     ("missing", "Missing movies", colors.warning),
+                     ("complete", "Complete collections", colors.success),
+                     ("error", "Unmatched movies", colors.light)),
+        }
 
         self.create_ui()
         if not self.config.is_complete():
@@ -31,15 +51,13 @@ class PlexMissingSeasonsApp:
         self.root.after(POLL_MS, self._process_queue)
 
     def create_ui(self):
-        colors = self.root.style.colors
-
-        # Header: title, stats and actions
+        # Header: title and actions
         header = ttk.Frame(self.root, padding=(20, 16, 20, 8))
         header.pack(fill="x")
         title_box = ttk.Frame(header)
         title_box.pack(side="left")
         ttk.Label(title_box, text="Plex Season Checker", font=("Segoe UI", 20, "bold")).pack(anchor="w")
-        ttk.Label(title_box, text="Find missing seasons and episodes in your TV library",
+        ttk.Label(title_box, text="Find missing seasons, episodes and movies in your Plex library",
                   bootstyle="light", font=("Segoe UI", 10)).pack(anchor="w")
 
         ttk.Button(header, text="⚙  Settings", bootstyle="light-outline",
@@ -51,23 +69,10 @@ class PlexMissingSeasonsApp:
                                         command=self.start_search)
         self.search_button.pack(side="right")
 
-        # Stat tiles
-        tiles = ttk.Frame(self.root, padding=(16, 4, 16, 8))
-        tiles.pack(fill="x")
-        self.stat_labels = {}
-        for key, label, color in (("shows", "Shows checked", colors.fg),
-                                  ("missing", "Missing seasons", colors.danger),
-                                  ("episodes", "Missing episodes", colors.warning),
-                                  ("complete", "Complete shows", colors.success),
-                                  ("error", "Unmatched", colors.light)):
-            tile = ttk.Frame(tiles, padding=(14, 8), bootstyle="dark")
-            tile.pack(side="left", fill="x", expand=True, padx=4)
-            value = ttk.Label(tile, text="0", font=("Segoe UI", 18, "bold"),
-                              foreground=color, background=colors.dark)
-            value.pack(anchor="w")
-            ttk.Label(tile, text=label, font=("Segoe UI", 9), foreground=colors.light,
-                      background=colors.dark).pack(anchor="w")
-            self.stat_labels[key] = value
+        # Stat tiles, showing TV or movie totals depending on the selected tab
+        self.tiles = StatTiles(self.root, count=len(self.tile_defs[TV]))
+        self.tiles.pack(fill="x")
+        self._update_stats()
 
         # Progress
         progress = ttk.Frame(self.root, padding=(20, 0, 20, 4))
@@ -83,10 +88,26 @@ class PlexMissingSeasonsApp:
 
         self.notebook = ttk.Notebook(self.root, bootstyle="dark")
         self.notebook.pack(expand=True, fill="both", padx=16, pady=(4, 0))
-        self.grid_view = PosterGrid(self.notebook, on_select=self.open_show)
-        self.log_view = LogView(self.notebook, on_select=self.open_show)
-        self.notebook.add(self.grid_view, text="  Library  ")
+        self.show_grid = PosterGrid(
+            self.notebook, self.open_result, subtitle=show_subtitle, noun="TV shows",
+            filters=(("All", None), ("Missing seasons", "missing"), ("Missing episodes", "partial"),
+                     ("Complete", "complete"), ("Unmatched", "error")))
+        self.movie_grid = PosterGrid(
+            self.notebook, self.open_result, subtitle=collection_subtitle, noun="movie collections",
+            filters=(("All", None), ("Incomplete", "missing"), ("Complete", "complete")))
+        self.log_view = LogView(self.notebook, on_select=self.open_result)
+        self.notebook.add(self.show_grid, text="  TV Shows  ")
+        self.notebook.add(self.movie_grid, text="  Movies  ")
         self.notebook.add(self.log_view, text="  Log  ")
+        self.notebook.bind("<<NotebookTabChanged>>", self._on_tab_changed)
+
+    def _on_tab_changed(self, _):
+        selected = self.notebook.select()
+        if selected == str(self.show_grid):
+            self._stats_mode = TV
+        elif selected == str(self.movie_grid):
+            self._stats_mode = MOVIES
+        self._update_stats()  # The Log tab keeps whichever totals were last shown
 
     # Scanning -------------------------------------------------------------
 
@@ -101,10 +122,13 @@ class PlexMissingSeasonsApp:
 
         self._scanning = True
         self._cancel_event.clear()
-        self.grid_view.clear()
+        self.show_grid.clear()
+        self.movie_grid.clear()
         self.log_view.clear()
-        self.stats = dict.fromkeys(self.stat_labels, 0)
+        self.stats = {mode: dict.fromkeys((key for key, _, _ in tiles), 0)
+                      for mode, tiles in self.tile_defs.items()}
         self._update_stats()
+        self._progress = 0
         self.search_button.configure(state="disabled")
         self.stop_button.configure(state="normal")
         self.progress_bar.configure(value=0)
@@ -117,10 +141,20 @@ class PlexMissingSeasonsApp:
         post = self._queue.put
         try:
             plex_api = PlexAPI(config["server_url"], config["plex_token"])
+            tmdb_api = TMDbAPI(config["tmdb_api_key"])
             shows = plex_api.get_all_shows()
-            post(("total", len(shows)))
-            scanner = LibraryScanner(plex_api, TMDbAPI(config["tmdb_api_key"]))
-            completed = scanner.scan(shows, self._cancel_event, lambda r: post(("result", r)))
+            movies = plex_api.get_all_movies()
+            post(("total", (len(shows), len(movies))))
+
+            completed = LibraryScanner(plex_api, tmdb_api).scan(
+                shows, self._cancel_event, lambda r: post(("show", r)))
+            if completed:
+                post(("phase", f"Looking up collections for {len(movies)} movies…"))
+                completed = CollectionScanner(plex_api, tmdb_api).scan(
+                    movies, self._cancel_event,
+                    on_movie=lambda title, error: post(("movie", (title, error))),
+                    on_collections_found=lambda n: post(("collections", n)),
+                    on_result=lambda r: post(("collection", r)))
             post(("done", completed))
         except Exception as e:
             logging.exception("Scan failed")
@@ -130,7 +164,7 @@ class PlexMissingSeasonsApp:
         """Cancel the ongoing search."""
         self._cancel_event.set()
         self.stop_button.configure(state="disabled")
-        self.status_text.configure(text="Cancelling… waiting for in-flight shows to finish")
+        self.status_text.configure(text="Cancelling… waiting for in-flight items to finish")
 
     def _process_queue(self):
         try:
@@ -141,29 +175,63 @@ class PlexMissingSeasonsApp:
             pass
         self.root.after(POLL_MS, self._process_queue)
 
-    def _on_total(self, total):
-        self.progress_bar.configure(maximum=max(total, 1))
-        self.status_text.configure(text=f"Found {total} shows. Checking against TMDb…")
-        if not total:
-            self.log_view.message("No TV shows found in Plex library")
+    def _advance(self, text):
+        self._progress += 1
+        self.progress_bar.configure(value=self._progress)
+        self.status_text.configure(text=f"{text} ({self._progress}/{int(self.progress_bar['maximum'])})")
 
-    def _on_result(self, result):
-        self.grid_view.add(result)
-        self.log_view.add(result)
-        self.stats["shows"] += 1
-        self.stats["missing"] += bool(result.missing_seasons)
-        self.stats["episodes"] += result.missing_episode_count
-        self.stats["complete"] += result.status == "complete"
-        self.stats["error"] += result.status == "error"
+    def _on_total(self, counts):
+        shows, movies = counts
+        self.progress_bar.configure(maximum=max(shows + movies, 1))
+        self.status_text.configure(text=f"Found {shows} shows and {movies} movies. Checking against TMDb…")
+        if not shows:
+            self.log_view.message("No TV shows found in Plex library")
+        if not movies:
+            self.log_view.message("No movies found in Plex library")
+
+    def _on_phase(self, text):
+        self.status_text.configure(text=text)
+
+    def _on_show(self, result):
+        self.show_grid.add(result)
+        self.log_view.add_result("TV", result, SHOW_STATUS_LABELS)
+        stats = self.stats[TV]
+        stats["shows"] += 1
+        stats["missing"] += bool(result.missing_seasons)
+        stats["episodes"] += result.missing_episode_count
+        stats["complete"] += result.status == "complete"
+        stats["error"] += result.status == "error"
         self._update_stats()
-        self.progress_bar.step(1)
-        self.status_text.configure(
-            text=f"Checked {result.title} ({self.stats['shows']}/{int(self.progress_bar['maximum'])})")
+        self._advance(f"Checked {result.title}")
+
+    def _on_movie(self, payload):
+        title, error = payload
+        stats = self.stats[MOVIES]
+        stats["movies"] += 1
+        if error:
+            stats["error"] += 1
+            self.log_view.add_row("Movies", title, "Unmatched", error, "error")
+        self._update_stats()
+        self._advance(f"Looked up {title}")
+
+    def _on_collections(self, count):
+        self.progress_bar.configure(maximum=self.progress_bar["maximum"] + count)
+        self.status_text.configure(text=f"Checking {count} movie collections…")
+
+    def _on_collection(self, result):
+        self.movie_grid.add(result)
+        self.log_view.add_result("Movies", result, COLLECTION_STATUS_LABELS)
+        stats = self.stats[MOVIES]
+        stats["incomplete"] += bool(result.missing)
+        stats["missing"] += len(result.missing)
+        stats["complete"] += result.status == "complete"
+        self._update_stats()
+        self._advance(f"Checked {result.title}")
 
     def _on_done(self, completed):
         self._finish_scan()
         if completed:
-            self.status_text.configure(text="All shows checked!")
+            self.status_text.configure(text="Everything checked!")
             self.show_info("Scan completed.")
         else:
             self.status_text.configure(text="Scan was cancelled")
@@ -178,18 +246,21 @@ class PlexMissingSeasonsApp:
 
     def _finish_scan(self):
         self._scanning = False
-        self.grid_view.sort()
+        self.show_grid.sort()
+        self.movie_grid.sort()
         self.search_button.configure(state="normal")
         self.stop_button.configure(state="disabled")
 
     def _update_stats(self):
-        for key, label in self.stat_labels.items():
-            label.configure(text=str(self.stats.get(key, 0)))
+        self.tiles.show(self.tile_defs[self._stats_mode], self.stats[self._stats_mode])
 
     # Dialogs --------------------------------------------------------------
 
-    def open_show(self, result):
-        ShowDetailWindow(self.root, result)
+    def open_result(self, result):
+        if isinstance(result, CollectionResult):
+            CollectionDetailWindow(self.root, result)
+        else:
+            ShowDetailWindow(self.root, result)
 
     def edit_config(self):
         ConfigDialog(self.root, self.config,

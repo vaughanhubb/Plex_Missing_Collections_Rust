@@ -6,13 +6,19 @@ from PIL import ImageTk
 
 import artwork
 
-STATUS_LABELS = {
+SHOW_STATUS_LABELS = {
     "missing": "Missing seasons",
     "partial": "Missing episodes",
     "complete": "Complete",
     "error": "Unmatched",
 }
-STATUS_STYLES = {"missing": "danger", "partial": "warning", "complete": "success", "error": "light"}
+COLLECTION_STATUS_LABELS = {
+    "missing": "Incomplete",
+    "complete": "Complete",
+    "error": "Error",
+}
+STATUS_STYLES = {"missing": "danger", "partial": "warning", "complete": "success",
+                 "error": "light", "upcoming": "light"}
 
 
 def bind_mousewheel(container, target):
@@ -31,10 +37,28 @@ def bind_mousewheel(container, target):
         container.bind_all(sequence, on_wheel, add="+")
 
 
-class ShowCard(ttk.Frame):
-    """A poster tile that swaps to an overlay of missing seasons on hover."""
+def _tag_status_colors(tree):
+    colors = ttk.Style().colors
+    for status, style in STATUS_STYLES.items():
+        tree.tag_configure(status, foreground=getattr(colors, style))
+    return colors
 
-    def __init__(self, master, result, on_click):
+
+def show_subtitle(result):
+    year = f"{result.year} · " if result.year else ""
+    return year + SHOW_STATUS_LABELS[result.status]
+
+
+def collection_subtitle(result):
+    if result.error:
+        return COLLECTION_STATUS_LABELS["error"]
+    return f"{len(result.owned)} of {len(result.released)} owned"
+
+
+class PosterCard(ttk.Frame):
+    """A poster tile that swaps to an overlay of what's missing on hover."""
+
+    def __init__(self, master, result, subtitle, on_click):
         super().__init__(master, padding=6)
         self.result = result
         self._card = ImageTk.PhotoImage(result.card_image)
@@ -45,7 +69,7 @@ class ShowCard(ttk.Frame):
         title = result.title if len(result.title) <= 22 else result.title[:21] + "…"
         self.title = ttk.Label(self, text=title, font=("Segoe UI", 10, "bold"), cursor="hand2")
         self.title.pack(anchor="w", pady=(4, 0))
-        self.subtitle = ttk.Label(self, text=self._subtitle(), font=("Segoe UI", 9),
+        self.subtitle = ttk.Label(self, text=subtitle, font=("Segoe UI", 9),
                                   bootstyle=STATUS_STYLES[result.status])
         self.subtitle.pack(anchor="w")
 
@@ -54,20 +78,20 @@ class ShowCard(ttk.Frame):
             widget.bind("<Leave>", lambda _: self.poster.configure(image=self._card), add="+")
             widget.bind("<Button-1>", lambda _: on_click(result))
 
-    def _subtitle(self):
-        year = f"{self.result.year} · " if self.result.year else ""
-        return year + STATUS_LABELS[self.result.status]
-
 
 class PosterGrid(ttk.Frame):
-    """Scrollable, reflowing grid of ShowCards with search and status filters."""
+    """Scrollable, reflowing grid of PosterCards with search and status filters.
 
-    FILTERS = (("All", None), ("Missing seasons", "missing"), ("Missing episodes", "partial"),
-               ("Complete", "complete"), ("Unmatched", "error"))
+    filters: sequence of (label, status or None for all).
+    subtitle: function returning the line shown under each card's title.
+    """
 
-    def __init__(self, master, on_select):
+    def __init__(self, master, on_select, filters, subtitle, noun):
         super().__init__(master)
         self.on_select = on_select
+        self.filters = dict(filters)
+        self.subtitle = subtitle
+        self.noun = noun
         self.cards = []
         self._columns = 0
 
@@ -78,8 +102,8 @@ class PosterGrid(ttk.Frame):
         ttk.Label(toolbar, text="Search", bootstyle="light").pack(side="left", padx=(0, 8))
         ttk.Entry(toolbar, textvariable=self.search_var, width=30).pack(side="left")
 
-        self.filter_var = tk.StringVar(value="All")
-        for label, _ in reversed(self.FILTERS):
+        self.filter_var = tk.StringVar(value=filters[0][0])
+        for label, _ in reversed(filters):
             ttk.Radiobutton(toolbar, text=label, value=label, variable=self.filter_var,
                             bootstyle="info-outline-toolbutton",
                             command=self.reflow).pack(side="right", padx=1)
@@ -102,8 +126,13 @@ class PosterGrid(ttk.Frame):
         bind_mousewheel(self.canvas, self.canvas)
 
         self.empty_label = ttk.Label(self.inner, font=("Segoe UI", 12), bootstyle="light",
-                                     text="Run a scan to see your TV library here.")
+                                     text=self._empty_text())
         self.empty_label.grid(row=0, column=0, padx=20, pady=40)
+
+    def _empty_text(self):
+        if self.cards:
+            return f"No {self.noun} match this filter."
+        return f"Run a scan to see your {self.noun} here."
 
     def clear(self):
         for card in self.cards:
@@ -112,7 +141,7 @@ class PosterGrid(ttk.Frame):
         self.reflow()
 
     def add(self, result):
-        card = ShowCard(self.inner, result, self.on_select)
+        card = PosterCard(self.inner, result, self.subtitle(result), self.on_select)
         self.cards.append(card)
         if self._matches(card):
             self._place(card, sum(1 for c in self.cards if c.winfo_manager()))
@@ -123,7 +152,7 @@ class PosterGrid(ttk.Frame):
         self.reflow()
 
     def _matches(self, card):
-        wanted = dict(self.FILTERS)[self.filter_var.get()]
+        wanted = self.filters[self.filter_var.get()]
         query = self.search_var.get().strip().lower()
         return (wanted is None or card.result.status == wanted) \
             and (not query or query in card.result.title.lower())
@@ -141,8 +170,7 @@ class PosterGrid(ttk.Frame):
         if visible:
             self.empty_label.grid_remove()
         else:
-            self.empty_label.configure(text="No shows match this filter." if self.cards
-                                       else "Run a scan to see your TV library here.")
+            self.empty_label.configure(text=self._empty_text())
             self.empty_label.grid(row=0, column=0, padx=20, pady=40)
         self.canvas.yview_moveto(0)
 
@@ -154,22 +182,45 @@ class PosterGrid(ttk.Frame):
             self.reflow()
 
 
+class StatTiles(ttk.Frame):
+    """Row of headline numbers whose labels can be swapped, e.g. per library tab."""
+
+    def __init__(self, master, count):
+        super().__init__(master, padding=(16, 4, 16, 8))
+        colors = ttk.Style().colors
+        self._tiles = []
+        for _ in range(count):
+            tile = ttk.Frame(self, padding=(14, 8), bootstyle="dark")
+            tile.pack(side="left", fill="x", expand=True, padx=4)
+            value = ttk.Label(tile, text="0", font=("Segoe UI", 18, "bold"), background=colors.dark)
+            value.pack(anchor="w")
+            label = ttk.Label(tile, font=("Segoe UI", 9), foreground=colors.light,
+                              background=colors.dark)
+            label.pack(anchor="w")
+            self._tiles.append((value, label))
+
+    def show(self, tiles, values):
+        """tiles: sequence of (key, label, color); values: {key: number}."""
+        for (value_label, text_label), (key, text, color) in zip(self._tiles, tiles):
+            value_label.configure(text=str(values.get(key, 0)), foreground=color)
+            text_label.configure(text=text)
+
+
 class LogView(ttk.Frame):
-    """Tabular log of every show checked, colour coded by status."""
+    """Tabular log of everything checked, colour coded by status."""
 
     def __init__(self, master, on_select):
         super().__init__(master, padding=10)
         self.results = {}
-        columns = ("show", "status", "details")
+        columns = ("library", "name", "status", "details")
         self.tree = ttk.Treeview(self, columns=columns, show="headings", bootstyle="dark")
-        for col, text, width, stretch in (("show", "Show", 260, False),
+        for col, text, width, stretch in (("library", "Library", 90, False),
+                                          ("name", "Name", 260, False),
                                           ("status", "Status", 140, False),
                                           ("details", "Details", 500, True)):
             self.tree.heading(col, text=text, anchor="w")
             self.tree.column(col, width=width, stretch=stretch, anchor="w")
-        colors = ttk.Style().colors
-        for status, style in STATUS_STYLES.items():
-            self.tree.tag_configure(status, foreground=getattr(colors, style))
+        colors = _tag_status_colors(self.tree)
         self.tree.tag_configure("info", foreground=colors.info)
 
         scrollbar = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview, bootstyle="round")
@@ -182,14 +233,18 @@ class LogView(ttk.Frame):
         self.tree.delete(*self.tree.get_children())
         self.results.clear()
 
-    def add(self, result):
-        item = self.tree.insert("", "end", tags=(result.status,), values=(
-            result.title, STATUS_LABELS[result.status], result.describe()))
+    def add_result(self, library, result, status_labels):
+        item = self.add_row(library, result.title, status_labels[result.status],
+                            result.describe(), result.status)
         self.results[item] = result
+
+    def add_row(self, library, name, status, details, tag):
+        item = self.tree.insert("", "end", tags=(tag,), values=(library, name, status, details))
         self.tree.see(item)
+        return item
 
     def message(self, text):
-        self.tree.see(self.tree.insert("", "end", values=("—", "Info", text), tags=("info",)))
+        self.add_row("—", "—", "Info", text, "info")
 
     def _open(self, on_select):
         selection = self.tree.selection()
@@ -197,10 +252,10 @@ class LogView(ttk.Frame):
             on_select(self.results[selection[0]])
 
 
-class ShowDetailWindow(ttk.Toplevel):
-    """Season-by-season breakdown for one show, with missing episodes listed."""
+class _DetailWindow(ttk.Toplevel):
+    """Poster on the left, heading, summary and a tree on the right."""
 
-    def __init__(self, master, result):
+    def __init__(self, master, result, heading, tmdb_url, summary, tree_columns):
         super().__init__(title=result.title, master=master, transient=master,
                          size=(820, 520), minsize=(640, 400))
         self.bind("<Escape>", lambda _: self.destroy())
@@ -211,38 +266,46 @@ class ShowDetailWindow(ttk.Toplevel):
         ttk.Label(side, image=self._poster).pack()
         if result.tmdb_id:
             ttk.Button(side, text="View on TMDb", bootstyle="info-outline",
-                       command=lambda: webbrowser.open(
-                           f"https://www.themoviedb.org/tv/{result.tmdb_id}")
-                       ).pack(fill="x", pady=(12, 0))
+                       command=lambda: webbrowser.open(tmdb_url)).pack(fill="x", pady=(12, 0))
 
         main = ttk.Frame(self, padding=(0, 16, 16, 16))
         main.pack(side="left", fill="both", expand=True)
-        heading = result.title + (f"  ({result.year})" if result.year else "")
         ttk.Label(main, text=heading, font=("Segoe UI", 18, "bold")).pack(anchor="w")
         ttk.Label(main, text=result.describe(), bootstyle=STATUS_STYLES[result.status],
                   font=("Segoe UI", 10), wraplength=560).pack(anchor="w", pady=(2, 8))
-        if result.summary:
-            ttk.Label(main, text=result.summary, wraplength=560, bootstyle="light",
+        if summary:
+            ttk.Label(main, text=summary, wraplength=560, bootstyle="light",
                       font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 10))
 
         tree_frame = ttk.Frame(main)
         tree_frame.pack(fill="both", expand=True)
-        tree = ttk.Treeview(tree_frame, columns=("status", "episodes"), bootstyle="dark")
-        tree.heading("#0", text="Season / Episode", anchor="w")
-        tree.heading("status", text="Status", anchor="w")
-        tree.heading("episodes", text="On Plex", anchor="w")
-        tree.column("#0", width=300, anchor="w")
-        tree.column("status", width=150, anchor="w")
-        tree.column("episodes", width=90, anchor="w")
-        colors = ttk.Style().colors
-        for status, style in STATUS_STYLES.items():
-            tree.tag_configure(status, foreground=getattr(colors, style))
-        tree.tag_configure("episode", foreground=colors.light)
+        (first_heading, first_width), *columns = tree_columns
+        column_ids = [f"c{i}" for i in range(len(columns))]
+        self.tree = ttk.Treeview(tree_frame, columns=column_ids, bootstyle="dark")
+        self.tree.heading("#0", text=first_heading, anchor="w")
+        self.tree.column("#0", width=first_width, anchor="w")
+        for column_id, (heading_text, width) in zip(column_ids, columns):
+            self.tree.heading(column_id, text=heading_text, anchor="w")
+            self.tree.column(column_id, width=width, anchor="w")
+        self.colors = _tag_status_colors(self.tree)
 
-        scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=tree.yview, bootstyle="round")
-        tree.configure(yscrollcommand=scrollbar.set)
+        scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=self.tree.yview,
+                                  bootstyle="round")
+        self.tree.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
-        tree.pack(fill="both", expand=True)
+        self.tree.pack(fill="both", expand=True)
+
+
+class ShowDetailWindow(_DetailWindow):
+    """Season-by-season breakdown for one show, with missing episodes listed."""
+
+    def __init__(self, master, result):
+        heading = result.title + (f"  ({result.year})" if result.year else "")
+        super().__init__(master, result, heading, f"https://www.themoviedb.org/tv/{result.tmdb_id}",
+                         result.summary,
+                         (("Season / Episode", 300), ("Status", 150), ("On Plex", 90)))
+        tree = self.tree
+        tree.tag_configure("episode", foreground=self.colors.light)
 
         season_status = {"missing": "Not in library", "partial": "Missing episodes",
                          "complete": "Complete"}
@@ -259,6 +322,21 @@ class ShowDetailWindow(ttk.Toplevel):
                             values=("Missing", f"aired {ep.air_date}"))
         if not result.seasons:
             tree.insert("", "end", text=result.error or "No season data", tags=("error",))
+
+
+class CollectionDetailWindow(_DetailWindow):
+    """Every film in a TMDb collection, marked as owned, missing or upcoming."""
+
+    def __init__(self, master, result):
+        super().__init__(master, result, result.title,
+                         f"https://www.themoviedb.org/collection/{result.tmdb_id}",
+                         result.overview, (("Movie", 330), ("Released", 110), ("Status", 120)))
+        movie_status = {"complete": "On Plex", "missing": "Missing", "upcoming": "Not yet released"}
+        for movie in result.parts:
+            self.tree.insert("", "end", text=movie.title, tags=(movie.status,),
+                             values=(movie.release_date or "TBA", movie_status[movie.status]))
+        if not result.parts:
+            self.tree.insert("", "end", text=result.error or "No collection data", tags=("error",))
 
 
 class ConfigDialog(ttk.Toplevel):
