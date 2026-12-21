@@ -1,0 +1,68 @@
+:root {
+  --dur-fade: 120ms;
+  --dur-hover: 150ms;
+  --dur-glide: 250ms;
+  --dur-area: 300ms;
+  --dur-morph: 350ms;
+  --dur-count: 500ms;
+  --dur-step: 30ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Only the selected poster takes part in a view transition, so the rest of the page stays live. */
+  view-transition-name: none;
+}
+
+::view-transition { pointer-events: none; }
+::view-transition-group(poster) { animation-duration: var(--dur-morph); animation-timing-function: var(--ease); }
+
+.marker { transition: transform var(--dur-area) var(--ease); }
+.fill { transition: transform var(--dur-glide) var(--ease); }
+.poster img { transition: opacity var(--dur-glide); }
+.button, .filters button { transition: opacity var(--dur-hover); }
+
+.card { transition: transform var(--dur-hover) var(--ease); }
+.art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 8px 16px #000c;
+  opacity: 0;
+  transition: opacity var(--dur-hover);
+}
+.corner { transition: opacity var(--dur-hover); }
+.overlay { opacity: 0; transform: translateY(14px); transition: opacity var(--dur-hover), transform var(--dur-hover) var(--ease); }
+.card:hover, .card:focus-visible { transform: translateY(-5px); }
+.card:is(:hover, :focus-visible) .art::before,
+.card:is(:hover, :focus-visible) .overlay { opacity: 1; }
+.card:is(:hover, :focus-visible) .overlay { transform: none; }
+.card:is(:hover, :focus-visible) .corner { opacity: 0; }
+
+.enter { animation: rise var(--dur-glide) var(--ease) calc(var(--order) * var(--dur-step)) backwards; }
+.season[open] > .rows { animation: rise var(--dur-glide) var(--ease); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+.modal, .modal::backdrop {
+  opacity: 0;
+  transition: opacity var(--dur-glide) var(--ease), transform var(--dur-glide) var(--ease),
+    overlay var(--dur-glide) allow-discrete, display var(--dur-glide) allow-discrete;
+}
+.modal { transform: translateY(16px); }
+.modal:not([open]) { pointer-events: none; }
+.modal[open] { opacity: 1; transform: none; }
+.modal[open]::backdrop { opacity: 1; }
+@starting-style {
+  .modal[open] { opacity: 0; transform: translateY(16px); }
+  .modal[open]::backdrop { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marker, .fill, .card { transition: none; }
+  .card:hover, .card:focus-visible, .overlay, .modal, .modal:not([open]) { transform: none; }
+  .overlay { transition: opacity var(--dur-fade); }
+  .enter, .season[open] > .rows { animation: fade var(--dur-fade); }
+  .modal, .modal::backdrop { transition-duration: var(--dur-fade); }
+  @starting-style {
+    .modal[open] { transform: none; }
+  }
+  @keyframes fade { from { opacity: 0; } }
+}

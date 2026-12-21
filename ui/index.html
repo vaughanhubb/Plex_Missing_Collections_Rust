@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plex Missing Collections</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="motion.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <header class="header">
+    <div>
+      <h1>Plex Missing Collections</h1>
+      <p>Find missing seasons, episodes and movies in your Plex library</p>
+    </div>
+    <div class="actions">
+      <button type="button" id="scan" class="button primary">Scan Library</button>
+      <button type="button" id="cancel" class="button" disabled>Cancel</button>
+      <button type="button" id="open-settings" class="button">Settings</button>
+    </div>
+  </header>
+
+  <dl class="stats" id="stats"></dl>
+
+  <div class="progress">
+    <div class="track" id="progress" role="progressbar" aria-label="Scan progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="fill"></div></div>
+    <p id="status" role="status">Ready</p>
+  </div>
+
+  <nav class="tabs" role="tablist" aria-label="Areas">
+    <button type="button" role="tab" id="tab-tv" aria-controls="area-tv" aria-selected="true">TV Shows</button>
+    <button type="button" role="tab" id="tab-movies" aria-controls="area-movies" aria-selected="false" tabindex="-1">Movies</button>
+    <button type="button" role="tab" id="tab-log" aria-controls="area-log" aria-selected="false" tabindex="-1">Log</button>
+    <span class="marker" aria-hidden="true"></span>
+  </nav>
+
+  <main class="areas">
+    <section class="area active" id="area-tv" role="tabpanel" aria-labelledby="tab-tv"></section>
+    <section class="area" id="area-movies" role="tabpanel" aria-labelledby="tab-movies"></section>
+    <section class="area" id="area-log" role="tabpanel" aria-labelledby="tab-log"></section>
+  </main>
+
+  <dialog id="details" class="modal wide" aria-labelledby="details-title"></dialog>
+
+  <dialog id="settings" class="modal" aria-labelledby="settings-title">
+    <form method="dialog" class="settings">
+      <div class="modal-head">
+        <h2 id="settings-title">Settings</h2>
+        <button type="button" class="close" data-close aria-label="Close">&#10005;</button>
+      </div>
+      <p class="hint">Prototype: nothing is stored.</p>
+      <label>Plex server URL
+        <input type="url" name="serverUrl" placeholder="http://192.168.1.10:32400" autocomplete="off" autofocus>
+      </label>
+      <label>Plex token
+        <input type="password" name="plexToken" placeholder="Stored" autocomplete="off">
+        <span class="hint">A new value replaces the stored value.</span>
+      </label>
+      <label>TMDb API key or read access token
+        <input type="password" name="tmdbKey" placeholder="Stored" autocomplete="off">
+        <span class="hint">A new value replaces the stored value.</span>
+      </label>
+      <div class="buttons">
+        <button type="button" class="button" data-close>Cancel</button>
+        <button type="submit" class="button primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
