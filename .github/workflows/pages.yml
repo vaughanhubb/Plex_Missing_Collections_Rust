@@ -1,0 +1,42 @@
+name: Publish the site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - docs/images/**
+      - ui/theme.css
+      - ui/motion.css
+      - src-tauri/icons/128x128.png
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      # Only these files become public. The other files in docs/ are internal.
+      - name: Collect the files
+        run: |
+          mkdir _site
+          cp site/index.html site/site.css ui/theme.css ui/motion.css _site/
+          cp src-tauri/icons/128x128.png _site/icon.png
+          cp -r docs/images _site/images
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+      - id: deploy
+        uses: actions/deploy-pages@v5

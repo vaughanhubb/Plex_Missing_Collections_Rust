@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plex Missing Collections</title>
+  <meta name="description" content="A Windows application that finds the missing seasons, episodes and films in your Plex library.">
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="motion.css">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="page top">
+    <img src="icon.png" alt="" width="72" height="72">
+    <div>
+      <h1>Plex Missing Collections</h1>
+      <p>Find missing seasons, episodes and movies in your Plex library</p>
+    </div>
+  </header>
+
+  <nav class="page links" aria-label="Sections">
+    <a href="#features">Features</a>
+    <a href="#start">First start</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#limits">Limits</a>
+    <a href="https://github.com/vaughanhubb/Plex_Missing_Collections_Rust">GitHub</a>
+  </nav>
+
+  <main class="page">
+    <p class="lead">A Windows application that compares your Plex library with TMDb (The Movie Database) and shows you
+      the gaps. It only reads your library.</p>
+    <a class="shot" href="images/tv-shows.png"><img src="images/tv-shows.png" width="1770" height="1170"
+      alt="The TV Shows area: totals, filters and poster cards. One card shows its missing seasons and episodes."></a>
+    <p class="hint">The screenshots show sample data. The titles and the posters are not real.</p>
+
+    <h2 id="features">Features</h2>
+    <section class="feature">
+      <div>
+        <h3>See the gaps in each show</h3>
+        <p>Each show is a poster card. Point to a card, or select it with the keyboard, to see what is missing.</p>
+        <p class="legend"><span class="badge missing">Missing seasons</span>
+          <span class="badge partial">Missing episodes</span> <span class="badge complete">Complete</span></p>
+        <p>Open a card for each season, with the title and the air date of each missing episode.</p>
+      </div>
+      <a class="shot" href="images/details.png"><img src="images/details.png" width="1770" height="1170" loading="lazy"
+        alt="The details of a show: five seasons, two of them not in the library and two with missing episodes"></a>
+    </section>
+    <section class="feature">
+      <div>
+        <h3>Complete your film collections</h3>
+        <p>Each TMDb collection of your films has a card. It shows how many of the films you own and which are missing.</p>
+        <p>Only films, seasons and episodes that are already released count as missing.</p>
+      </div>
+      <a class="shot" href="images/movies.png"><img src="images/movies.png" width="1770" height="1170" loading="lazy"
+        alt="The Movies area: one poster card for each collection. One card shows its missing films."></a>
+    </section>
+    <section class="feature">
+      <div>
+        <h3>Check every result</h3>
+        <p>The log lists every show, every collection and every film without a TMDb match.</p>
+        <p>The results appear during the scan, and you can cancel a scan at any time.</p>
+      </div>
+      <a class="shot" href="images/log.png"><img src="images/log.png" width="1770" height="1170" loading="lazy"
+        alt="The Log area: a table with the library, name, status and details of each title"></a>
+    </section>
+
+    <h2 id="start">First start</h2>
+    <div class="panels">
+      <section class="panel">
+        <h3>What you need</h3>
+        <ul>
+          <li>Windows 10 or 11, 64-bit</li>
+          <li>A Plex Media Server that your PC can connect to</li>
+          <li>A <a href="https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/">Plex token</a></li>
+          <li>A <a href="https://www.themoviedb.org/settings/api">TMDb API key or read access token</a></li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h3>What to do</h3>
+        <ol>
+          <li>Enter the URL of your Plex server, such as <code>http://192.168.1.10:32400</code>.</li>
+          <li>Enter your Plex token.</li>
+          <li>Enter your TMDb API key or read access token.</li>
+          <li>Select <strong>Save</strong>.</li>
+          <li>Select <strong>Scan Library</strong>.</li>
+        </ol>
+      </section>
+    </div>
+
+    <h2 id="privacy">Privacy</h2>
+    <section class="panel">
+      <ul>
+        <li>Windows Credential Manager stores your Plex token and your TMDb key.</li>
+        <li>The application sends the Plex token only to the server URL in Settings.</li>
+        <li>The application sends TMDb the TMDb IDs of your titles. If Plex has no TMDb ID for a title, it sends the
+          title and the year.</li>
+        <li>The application does not write a log file.</li>
+      </ul>
+      <p class="caution"><strong class="partial">Caution:</strong> An <code>http</code> URL sends the Plex token without
+        encryption. If the server is not on your local network, use an <code>https</code> URL.</p>
+    </section>
+
+    <h2 id="limits">Limits</h2>
+    <section class="panel">
+      <ul>
+        <li>The application checks only films that belong to a TMDb collection.</li>
+        <li>The application ignores specials (season 0).</li>
+        <li>The application uses the default episode order of TMDb. A show with a different order in Plex, such as DVD
+          order, can show false gaps.</li>
+        <li>Plex can list a file with two episodes as its first episode only. The second episode then counts as missing.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="page hint">
+    <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+  </footer>
+</body>
+</html>

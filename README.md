@@ -3,6 +3,8 @@
 A Windows application that compares your Plex library with TMDb (The Movie Database). It shows the missing seasons,
 the missing episodes and the films that are missing from your collections. The application only reads your Plex library.
 
+[Open the site of the project](https://vaughanhubb.github.io/Plex_Missing_Collections_Rust/)
+
 ![The TV Shows area: totals, filters and poster cards. One card shows its missing seasons and episodes.](docs/images/tv-shows.png)
 
 ## Features
@@ -116,6 +118,7 @@ The build writes the installer to `src-tauri/target/release/bundle/nsis/`.
 | `src-tauri/src/` | Plex and TMDb clients, scan, settings and commands |
 | `ui/` | Page, styles and animations |
 | `tests/` | Tests of the page |
+| `site/` | GitHub Pages site. It also uses the styles in `ui/` and the screenshots. |
 | `docs/` | Conversion plan, notes for agents and screenshots |
 
 ## Licence

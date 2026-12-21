@@ -1,0 +1,49 @@
+/* The workflow publishes this file with ui/theme.css and ui/motion.css, which hold the colours and the components. */
+
+html { background: var(--bg); font-size: 16px; scroll-padding-top: 64px; }
+/* The application window does not scroll. The site does. */
+body { display: block; height: auto; overflow: visible; line-height: 1.55; }
+.page { max-width: 1120px; margin-inline: auto; padding-inline: 24px; }
+
+.top { display: flex; align-items: center; gap: 20px; padding-block: 48px 24px; }
+.top h1 { font-size: 2.4rem; line-height: 1.15; }
+.top p { color: var(--muted); }
+
+.links { position: sticky; top: 0; z-index: 1; display: flex; gap: 4px; background: var(--bg); box-shadow: inset 0 -1px var(--line); }
+.links a { padding: 12px 18px; color: var(--muted); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.links a:hover, .links a:focus-visible { color: var(--text); box-shadow: inset 0 -3px var(--accent); }
+.links a:focus-visible { outline-offset: -2px; }
+
+.lead { max-width: 44rem; margin-block: 32px 24px; font-size: 1.2rem; }
+.shot { display: block; }
+.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; }
+.hint { margin-top: 10px; }
+
+h2 { margin-block: 72px 20px; }
+h3 { font-size: 1.15rem; margin-bottom: 8px; }
+.feature { display: grid; grid-template-columns: 2fr 3fr; align-items: center; gap: 36px; margin-bottom: 40px; }
+.feature p { margin-top: 12px; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.panels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.panel { padding: 22px 26px; border-radius: 14px; background: var(--surface); }
+.panel :is(ul, ol) { padding-left: 1.2em; }
+.panel ul { list-style: disc; }
+.panel li { margin-block: 6px; }
+.panel li::marker { color: var(--accent); }
+.panel a { color: var(--accent); }
+.caution { margin-top: 16px; }
+code { padding: 1px 6px; border-radius: 5px; background: var(--raised); font-size: 0.9em; overflow-wrap: anywhere; }
+
+footer { padding-block: 56px 40px; }
+
+@media (max-width: 760px) {
+  .page { padding-inline: 16px; }
+  .top { gap: 14px; padding-block: 28px 16px; }
+  .top img { width: 52px; height: 52px; }
+  .top h1 { font-size: 1.6rem; }
+  .links a { padding-inline: 9px; font-size: 0.9rem; }
+  .feature, .panels { grid-template-columns: 1fr; }
+  .feature { gap: 18px; }
+  h2 { margin-top: 52px; }
+}
