@@ -1,6 +1,6 @@
 # Rust conversion plan
 
-Status, 2026-12-21: stages 0 to 5 are complete. Stage 6 is next.
+Status, 2026-12-21: all stages are complete.
 
 ## Goal
 
@@ -16,7 +16,7 @@ and films. The new interface uses hover overlays, modals and smooth transitions 
 | Repository | `Plex_Missing_Collections_Rust` | The original repository keeps the Python version. |
 | Framework | Tauri 2 | Selected by the owner. CSS gives the hover, modal and transition effects. |
 | Page | HTML, CSS and plain JavaScript, no build step | The page only displays results. It does not need npm packages. |
-| Location | `src-tauri/` and `ui/`, beside `src/` | The Python version stays available for comparison until stage 6. |
+| Location | `src-tauri/` and `ui/` | The Python version was in `src/` for comparison until stage 6. |
 | Async and HTTP | `tokio`, `reqwest` | Both are common in Tauri applications and support cancellation. |
 | Certificates | The trust store of the operating system | AVG on the development PC replaces HTTPS certificates. A fixed certificate list rejects them. |
 | Credentials | `keyring-core` with `windows-native-keyring-store` | The `keyring` documentation recommends this for an application that needs control of the store. |
@@ -81,7 +81,7 @@ the scan, so this change also shortens the scan.
 
 ## Behaviour to keep
 
-Use these rules as the test list for stages 2 and 3. The Python source is the reference.
+Use these rules as the test list for stages 2 and 3. The Python source in the original repository was the reference.
 
 **Shows**
 

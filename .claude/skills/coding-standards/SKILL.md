@@ -8,7 +8,7 @@ description: Coding standards for this repo (Rust, Tauri 2, plain JavaScript, CS
 Each rule has an ID. When you review, cite the ID.
 `rustfmt`, Clippy and the compiler find layout and type errors, so these rules cover only what those tools cannot find.
 
-The Python code in `src/` is the reference for behaviour. Fix defects in it, but do not add features to it.
+`docs/rust-conversion-plan.md` contains the behaviour rules.
 
 ## Boundaries
 

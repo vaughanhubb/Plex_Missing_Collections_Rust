@@ -1,128 +1,107 @@
-# Plex Season Checker
+# Plex Missing Collections
 
-A Python GUI application that scans your Plex library and identifies missing TV seasons, **missing episodes** and **missing movies from collections and sequels**, by comparing against TMDb.
+A Windows application that compares your Plex library with TMDb (The Movie Database). It shows the missing seasons,
+the missing episodes and the films that are missing from your collections. The application only reads your Plex library.
 
 ## Features
 
-- **Missing seasons and episodes**: Every show is compared season by season against TMDb. Only seasons and episodes that have already aired are counted, and specials (Season 0) are ignored
-- **TV Shows tab**: Shows appear as a grid of their Plex posters. Badges summarise what is missing, and hovering over a poster shows a badge for each missing season (red) and each season with missing episodes (amber)
-- **Show details**: Click a poster to see every season with its status. Seasons with gaps expand to list each missing episode with its title and air date
-- **Movies tab**: Your movies are grouped into their TMDb collections (e.g. *The Matrix Collection*), shown as poster cards in the same style. Each card shows how many films you own. Hovering lists the released films you're missing, and clicking opens the full collection with each film marked *On Plex*, *Missing* or *Not yet released*
-- **Stat tiles**: The totals at the top switch between TV and movie figures to match the selected tab
-- **Log tab**: A colour-coded list of every show, collection and unmatched movie checked and its result. Double-click a row to open its details
-- **Search and filters**: Filter each tab by title or by status
-- **Fast, responsive scanning**: Shows are checked in parallel in the background, with a progress bar and the option to cancel
-- **Accurate matching**: Uses the TMDb ID stored in your Plex metadata where available, and falls back to a title search otherwise
-- **Secure settings**: Credentials are kept in your OS credential store (Windows Credential Manager, macOS Keychain or Secret Service on Linux)
+- **TV Shows:** one poster card for each show. Move the pointer to a card, or select it with the keyboard, to see its
+  missing seasons (red) and its missing episodes (amber).
+- **Movies:** one card for each TMDb collection of your films. The card shows how many of its films you own.
+- **Details:** select a card to see each season or film. A season with gaps lists each missing episode with its air date.
+  "View on TMDb" opens the title in your browser.
+- **Log:** a list of every show, every collection and every film without a TMDb match.
+- **Totals:** the totals at the top follow the selected area. In TV Shows, each total is a number of shows.
+- **Search and filters:** find cards by title or by status. A show that lacks seasons and also episodes is in both filters.
+- **Scan:** the results appear during the scan. You can cancel a scan at any time.
+
+Only episodes, seasons and films that are already released count as missing. The application ignores specials (season 0).
 
 ## Requirements
 
-- Python 3.9 or higher
-- pip
-- tkinter (included with standard Python installation)
+- Windows 10 or 11, 64-bit
+- A Plex Media Server that your PC can connect to
+- A [Plex token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)
+- A [TMDb API key or read access token](https://www.themoviedb.org/settings/api)
 
-### Dependencies
+## Install
 
-Install project dependencies:
-```bash
-pip install -e .
-```
+1. Build the installer (see "Development"), or get `Plex Missing Collections_<version>_x64-setup.exe` from its owner.
+2. Run the installer.
 
-The application requires:
-- Plex Media Server API access (requires a [Plex Token](https://plex.tv/api/token))
-- TMDb API Key ([Get one here](https://www.themoviedb.org/settings/api))
+The installer has no code signature, so Windows can show a warning that the publisher is unknown.
 
-## Installation
+## First start
 
-1. Clone this repository:
-   ```bash
-   git clone https://github.com/yourusername/Plex_Missing_Collections.git
-   cd Plex_Missing_Collections
-   ```
+The Settings window opens if a credential is missing.
 
-2. Install the project in development mode:
-   ```bash
-   pip install -e .
-   ```
+1. Enter the URL of your Plex server, such as `http://192.168.1.10:32400`.
+2. Enter your Plex token.
+3. Enter your TMDb API key or read access token.
+4. Select **Save**.
+5. Select **Scan Library**.
 
-## Configuration
+To find your Plex token, open an item in the Plex Web App and select **Get Info**, then **View XML**. The token is the value
+after `X-Plex-Token=` in the address.
 
-Open **⚙ Settings** in the app (it opens automatically on first launch) and enter:
+If you used the Python version on the same Windows account, the application copies its settings. It does not change the
+credentials of the Python version.
 
-| Setting | Description |
-|---|---|
-| Plex server URL | e.g. `http://localhost:32400` |
-| Plex token | See below |
-| TMDb API key | Either the v3 API key or the v4 read access token |
+## Settings and privacy
 
-### Where settings are stored
+| Data | Location |
+| :- | :- |
+| Server URL | `%LOCALAPPDATA%\PlexMissingCollections\settings.json` |
+| Plex token and TMDb key | Windows Credential Manager |
 
-- **Server URL**: `settings.json` in your per-user config directory
-  - Windows: `%LOCALAPPDATA%\PlexMissingCollections\settings.json`
-  - macOS: `~/Library/Application Support/PlexMissingCollections/settings.json`
-  - Linux: `~/.config/PlexMissingCollections/settings.json`
-- **Plex token and TMDb key**: your OS credential store, under the service name `PlexMissingCollections`. If no credential store is available, they fall back to `settings.json`.
+- The application sends the Plex token only to the server URL in Settings. It does not use a proxy for Plex.
+- The application sends TMDb the TMDb IDs of your titles. If Plex has no TMDb ID for a title, it sends the title and the year.
+- The application does not write a log file.
 
-If a `config.json` from an earlier version exists in the project root, it is imported automatically on first launch. After that it is no longer used and can be deleted.
+> **CAUTION:** An `http` URL sends the Plex token without encryption. If the server is not on your local network,
+> use an `https` URL.
 
-### Getting API Keys
+## Problems
 
-1. **Plex Token**: 
-   - log in to your Plex Web App, select any individual media item, click Get Info, choose View XML, and copy the value at the very end of the URL where it says X-Plex-Token=
+| Message or symptom | Action |
+| :- | :- |
+| "Plex rejected the token" | Enter a new Plex token in Settings. |
+| "TMDb rejected the key" | Enter the TMDb key again in Settings. |
+| "Plex did not answer correctly" | Make sure that the server is on. Compare the server URL in Settings with the address of the server. |
+| A title has the status "Unmatched" | Select **Fix Match** for the title in Plex, then scan again. |
 
-2. **TMDB API Key**:
-   - Visit https://www.themoviedb.org/settings/api
-   - Sign in and request an API key
-   - Accept the terms of use
-   - Copy your API key
+## Limits
 
-## Usage
+- The application checks only films that belong to a TMDb collection.
+- The application uses the default episode order of TMDb. A show with a different order in Plex, such as DVD order, can
+  show false gaps.
+- Plex can list a file with two episodes, such as `S01E01-E02`, as its first episode only. The second episode then counts as missing.
 
-### Running the Application
+## Development
 
-Start the application using:
-```bash
-python src/main.py
-```
+The application uses Rust and [Tauri 2](https://tauri.app/). The page is HTML, CSS and plain JavaScript, without npm packages.
 
-Or, after `pip install -e .`, run:
-```bash
-plex-season-checker
-```
+1. Install [Rust](https://rustup.rs/), the Visual Studio C++ build tools and [Node.js](https://nodejs.org/) (for the tests only).
+2. Install the Tauri command line tool: `cargo install tauri-cli --locked`.
 
-### After Launch
+| Task | Command |
+| :- | :- |
+| Start the application | `cargo tauri dev` |
+| Test the Rust code | `cargo test --locked --manifest-path src-tauri/Cargo.toml` |
+| Test the page | `node --test` |
+| Build the installer | `cargo tauri build -- --locked` |
 
-1. Configure your Plex connection via **⚙ Settings**
-2. Click **▶ Scan Library** to begin scanning
-3. Watch posters appear in the **TV Shows** tab as each show is checked, then in the **Movies** tab as collections are checked. The stat tiles keep running totals for the selected tab
-4. Hover over a poster to see its missing seasons and episodes, then click it for the full breakdown
-5. Switch to the **Log** tab for a list view of every result
-6. Click **Cancel** to stop at any time
+The build writes the installer to `src-tauri/target/release/bundle/nsis/`.
 
-### Known limitations
+| Path | Contents |
+| :- | :- |
+| `src-tauri/src/` | Plex and TMDb clients, scan, settings and commands |
+| `ui/` | Page, styles and animations |
+| `tests/` | Tests of the page |
+| `docs/` | Conversion plan and notes for agents |
 
-- Movies are only checked against TMDb collections. Standalone films, and franchises TMDb doesn't group into a collection, aren't flagged
-- Collection scans make one TMDb request per movie, so very large movie libraries take a few minutes
-- Comparisons use TMDb's default episode order. Shows that Plex orders differently (e.g. absolute or DVD order for some anime) may report false gaps
-- A multi-episode file (e.g. `S01E01-E02`) is indexed by Plex under its first episode only, so the second episode may be reported as missing
+## Licence
 
-## Project Structure
+MIT
 
-```
-Plex_Missing_Collections/
-├── src/
-│   ├── main.py           # Application window, scan orchestration
-│   ├── widgets.py        # Poster grid, log view, show detail and settings dialogs
-│   ├── artwork.py        # Poster card / hover overlay rendering (Pillow)
-│   ├── scanner.py        # Compares Plex shows and movie collections against TMDb
-│   ├── models.py         # Show / season / episode result types
-│   ├── plex_api.py       # Plex server access
-│   ├── tmdb_api.py       # TMDb API client
-│   └── config_manager.py # Settings file + OS credential store
-├── pyproject.toml        # Project metadata and dependencies
-└── README.md             # This file
-```
-
-## License
-
-MIT License
+This product uses the TMDB API but is not endorsed or certified by TMDB.

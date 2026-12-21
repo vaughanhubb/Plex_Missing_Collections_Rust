@@ -116,19 +116,18 @@ Do not give `black-box-tester` source paths, design notes or implementation deta
 A desktop application that compares a Plex library with TMDb and shows the missing seasons, episodes and films.
 Read `README.md` for the features and the configuration.
 
-This repository moves the application from Python to Rust (Tauri 2). The first release supports Windows only.
-The original Python repository is `Plex_Missing_Collections`. Read `docs/rust-conversion-plan.md` before you change the
-application. Until the plan is complete, two versions exist:
+The application uses Rust and Tauri 2, and supports Windows only. It replaced a Python application, which is in the
+repository `Plex_Missing_Collections`. Read `docs/rust-conversion-plan.md` for the architecture, the behaviour rules and
+the interface design before you change the application.
 
-| Path | Contents | Status |
-| :- | :- | :- |
-| `src/` | Python and tkinter application | Reference for behaviour. Fix defects only. |
-| `src-tauri/` | Rust core: Plex, TMDb, scan, settings | Created in stage 1 of the plan |
-| `ui/` | HTML, CSS and plain JavaScript | Created in stage 1 of the plan |
+| Path | Contents |
+| :- | :- |
+| `src-tauri/` | Rust core: Plex, TMDb, scan, settings, commands |
+| `ui/` | HTML, CSS and plain JavaScript |
+| `tests/` | Tests of the page |
 
-- Python: run `python src/main.py`.
-- Rust, after stage 1: run `cargo tauri dev`. Test with `cargo test --manifest-path src-tauri/Cargo.toml` and
-  `node --test`. Build with `cargo tauri build`.
+- Run `cargo tauri dev`. Test with `cargo test --locked --manifest-path src-tauri/Cargo.toml` and `node --test`.
+  Build with `cargo tauri build -- --locked`.
 - Treat the GitHub repository as public. Do not commit `config.json`, `plex_library.json`, `plex_taste.json` or
   `lists_url.txt`, and do not put their contents in an issue.
 
