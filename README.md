@@ -3,6 +3,8 @@
 A Windows application that compares your Plex library with TMDb (The Movie Database). It shows the missing seasons,
 the missing episodes and the films that are missing from your collections. The application only reads your Plex library.
 
+![The TV Shows area: totals, filters and poster cards. One card shows its missing seasons and episodes.](docs/images/tv-shows.png)
+
 ## Features
 
 - **TV Shows:** one poster card for each show. Move the pointer to a card, or select it with the keyboard, to see its
@@ -16,6 +18,22 @@ the missing episodes and the films that are missing from your collections. The a
 - **Scan:** the results appear during the scan. You can cancel a scan at any time.
 
 Only episodes, seasons and films that are already released count as missing. The application ignores specials (season 0).
+
+## Screenshots
+
+The screenshots show sample data. The titles and the posters are not real.
+
+**Details of a show:** each season, with its missing episodes and their air dates.
+
+![The details of a show: five seasons, two of them not in the library and two with missing episodes](docs/images/details.png)
+
+**Movies:** each TMDb collection, with the number of films that you own.
+
+![The Movies area: one poster card for each collection. One card shows its missing films.](docs/images/movies.png)
+
+**Log:** the result for each title.
+
+![The Log area: a table with the library, name, status and details of each title](docs/images/log.png)
 
 ## Requirements
 
@@ -98,7 +116,7 @@ The build writes the installer to `src-tauri/target/release/bundle/nsis/`.
 | `src-tauri/src/` | Plex and TMDb clients, scan, settings and commands |
 | `ui/` | Page, styles and animations |
 | `tests/` | Tests of the page |
-| `docs/` | Conversion plan and notes for agents |
+| `docs/` | Conversion plan, notes for agents and screenshots |
 
 ## Licence
 
